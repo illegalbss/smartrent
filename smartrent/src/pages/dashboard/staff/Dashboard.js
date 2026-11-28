@@ -414,16 +414,17 @@ function RecentActivity({ logs }) {
         <p className="m-0 mt-3 text-sm text-site-muted">No activity yet.</p>
       ) : (
         <ul className="m-0 mt-2 list-none p-0">
-          {logs.slice(0, 5).map((item) => {
+          {/* Kept compact: one line each; the full text is in the tooltip
+              and on the History log ("View all"). */}
+          {logs.slice(0, 4).map((item) => {
             const Icon = item.icon;
             return (
-              <li key={item.id} className="flex gap-3 border-t border-[#F3ECDF] py-2.5 first:border-t-0">
-                <Icon size={18} className={`mt-0.5 shrink-0 ${item.cls}`} aria-hidden="true" />
-                <div className="min-w-0 flex-1 text-sm">
-                  <div className="font-semibold [overflow-wrap:anywhere]">{item.title}</div>
-                  <div className="flex flex-wrap justify-between gap-x-3 text-xs text-site-muted">
-                    <span>{timeAgo(item.at)}</span>
-                    <span>by {item.by}</span>
+              <li key={item.id} className="flex items-center gap-2.5 border-t border-[#F3ECDF] py-2 first:border-t-0" title={`${item.title} — ${item.by}`}>
+                <Icon size={15} className={`shrink-0 ${item.cls}`} aria-hidden="true" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[13px] font-semibold">{item.title}</div>
+                  <div className="truncate text-[11px] text-site-muted">
+                    {timeAgo(item.at)} · {item.by}
                   </div>
                 </div>
               </li>
