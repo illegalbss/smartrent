@@ -1,5 +1,6 @@
 const prisma = require("../config/prisma");
 const { summarizePayments } = require("../services/financeSummary");
+const { loadPortfolio } = require("../services/portfolio");
 
 function emptyBucket() {
   return { totalProperties: 0, totalRooms: 0, occupiedRooms: 0, vacantRooms: 0, occupancyRate: 0 };
@@ -11,28 +12,27 @@ async function buildFinanceSummary(landlordId) {
     select: { amount: true, status: true, datePaid: true, source: true },
   });
 
-  // Tenants whose most recent payment is missing, partial, or flagged owing — currently in arrears.
-  const tenantsWithRooms = await prisma.tenant.findMany({
-    where: { landlordId, roomId: { not: null } },
-    select: {
-      id: true,
-      name: true,
-      room: { select: { roomNumber: true, property: { select: { name: true } } } },
-      payments: { orderBy: { datePaid: "desc" }, take: 1, select: { status: true, datePaid: true, amount: true } },
-    },
+  // Tenants who owe anything, from the shared accounts (every missed period,
+  // part payments and balances brought forward all count).
+  const portfolio = await loadPortfolio(landlordId);
+  const owing = portfolio.accounts.filter((a) => a.tenant.roomId && a.outstanding > 0.005);
+  const inArrears = owing.map((a) => {
+    const last = a.tenant.payments[a.tenant.payments.length - 1] || null;
+    return {
+      tenantId: a.tenant.id,
+      name: a.tenant.name,
+      room: a.tenant.room ? `${a.tenant.room.roomNumber} — ${a.tenant.room.property.name}` : null,
+      lastPaymentStatus: last?.status || "NO_PAYMENTS",
+      lastPaymentDate: last?.datePaid || null,
+      outstanding: a.outstanding,
+      accountStatus: a.accountStatus,
+      isOverdue: a.isOverdue,
+    };
   });
+  // Everything owed across the portfolio (former tenants included).
+  const totalOutstanding = Math.round(portfolio.accounts.reduce((s, a) => s + a.outstanding, 0) * 100) / 100;
 
-  const inArrears = tenantsWithRooms
-    .filter((t) => !t.payments[0] || t.payments[0].status !== "PAID")
-    .map((t) => ({
-      tenantId: t.id,
-      name: t.name,
-      room: t.room ? `${t.room.roomNumber} — ${t.room.property.name}` : null,
-      lastPaymentStatus: t.payments[0]?.status || "NO_PAYMENTS",
-      lastPaymentDate: t.payments[0]?.datePaid || null,
-    }));
-
-  return { ...summarizePayments(payments), tenantsInArrears: inArrears };
+  return { ...summarizePayments(payments), tenantsInArrears: inArrears, totalOutstanding };
 }
 
 // Occupancy across all properties, grouped by ownership type (Organization vs. Personal).

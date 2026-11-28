@@ -21,6 +21,12 @@ enum PropertyType {
   COMMERCIAL
 }
 
+// Per unit, so one property can hold flats and shops (mixed-use).
+enum UnitType {
+  RESIDENTIAL
+  COMMERCIAL
+}
+
 enum RoomStatus {
   VACANT
   OCCUPIED
@@ -320,6 +326,7 @@ model Room {
   rentAmount    Decimal       @map("rent_amount") @db.Decimal(12, 2)
   rentFrequency RentFrequency @default(YEARLY) @map("rent_frequency")
   status        RoomStatus    @default(VACANT)
+  unitType      UnitType      @default(RESIDENTIAL) @map("unit_type")
   createdAt     DateTime      @default(now()) @map("created_at")
   updatedAt     DateTime      @updatedAt @map("updated_at")
 
@@ -355,6 +362,12 @@ model Tenant {
   dateCommencement   DateTime?    @map("date_commencement")
   dateExpiration     DateTime?    @map("date_expiration")
   dateRenewal        DateTime?    @map("date_renewal")
+  // Accounts: rent is charged from this date (or the end of the last period
+  // paid for, whichever is later); an old debt can be carried in as the
+  // opening balance ("balance brought forward").
+  accountStartDate   DateTime?    @map("account_start_date")
+  openingBalance     Decimal?     @map("opening_balance") @db.Decimal(12, 2)
+  openingBalanceNote String?      @map("opening_balance_note")
   securityDeposit    Decimal?     @map("security_deposit") @db.Decimal(12, 2)
   businessName       String?      @map("business_name")
   cacNumber          String?      @map("cac_number")
@@ -412,6 +425,9 @@ model Payment {
   status             PaymentStatus @default(PAID)
   source             PaymentSource @default(MANUAL)
   paystackReference  String?       @unique @map("paystack_reference")
+  // One id per "Confirm and save" from the app, so a double tap or a retry
+  // can never record the same payment twice.
+  clientRef          String?       @map("client_ref")
   // The 1% (capped at ₦25,000) RentaFlow kept from this payment, if any —
   // null for manual payments. Powers the Super Admin revenue view.
   platformFeeCharged Decimal?      @map("platform_fee_charged") @db.Decimal(12, 2)
@@ -425,6 +441,7 @@ model Payment {
   tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   auditLogs PaymentAuditLog[]
 
+  @@index([clientRef])
   @@index([landlordId])
   @@index([tenantId])
   @@map("payments")

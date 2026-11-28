@@ -48,25 +48,64 @@ async function createPayment(req, res, next) {
       return res.status(409).json({ success: false, error: "Tenant is not currently assigned to a room." });
     }
 
-    const { amount, datePaid, coverageStart, coverageEnd, status, notes } = req.body;
+    const { amount, datePaid, coverageStart, coverageEnd, status, notes, allowDuplicate } = req.body;
+    const clientRef = typeof req.body.clientRef === "string" && req.body.clientRef.length <= 64 ? req.body.clientRef : null;
+
+    // The same "Confirm and save" arriving twice (double tap, retry on a bad
+    // connection): hand back the payment that was already saved.
+    if (clientRef) {
+      const existing = await prisma.payment.findFirst({ where: { clientRef, landlordId: req.landlordId } });
+      if (existing) {
+        return res.status(200).json({ success: true, data: existing, duplicate: true });
+      }
+    }
+
+    // Same tenant, same amount, same day already on record: ask first.
+    if (!allowDuplicate) {
+      const day = new Date(datePaid);
+      const dayStart = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()));
+      const lookalike = await prisma.payment.findFirst({
+        where: {
+          tenantId: tenant.id,
+          amount: Number(amount),
+          datePaid: { gte: dayStart, lt: new Date(dayStart.getTime() + 86400000) },
+        },
+        orderBy: { createdAt: "desc" },
+      });
+      if (lookalike) {
+        return res.status(409).json({
+          success: false,
+          code: "POSSIBLE_DUPLICATE",
+          error: `A payment of ₦${Number(lookalike.amount).toLocaleString("en-NG")} on this date is already recorded for ${tenant.name} (receipt #${lookalike.id.slice(-8).toUpperCase()}).`,
+          existing: { id: lookalike.id, amount: lookalike.amount, datePaid: lookalike.datePaid, createdByRole: lookalike.createdByRole },
+        });
+      }
+    }
+
     const staffName = await getStaffName(req.staffId, req.staffRole);
     const coverage = resolveCoverage({ datePaid, coverageStart, coverageEnd, rentFrequency: tenant.room.rentFrequency });
 
-    const payment = await prisma.payment.create({
-      data: {
-        landlordId: req.landlordId,
-        tenantId: tenant.id,
-        roomId: tenant.roomId,
-        amount,
-        datePaid: new Date(datePaid),
-        coverageStart: coverage.coverageStart,
-        coverageEnd: coverage.coverageEnd,
-        status: status || "PAID",
-        notes,
-        createdById: req.staffId,
-        createdByRole: req.staffRole,
-      },
-    });
+    let payment;
+    try {
+      payment = await prisma.payment.create({
+        data: {
+          landlordId: req.landlordId,
+          tenantId: tenant.id,
+          roomId: tenant.roomId,
+          amount,
+          datePaid: new Date(datePaid),
+          coverageStart: coverage.coverageStart,
+          coverageEnd: coverage.coverageEnd,
+          status: status || "PAID",
+          notes,
+          createdById: req.staffId,
+          createdByRole: req.staffRole,
+          clientRef,
+        },
+      });
+    } catch (err) {
+      throw err;
+    }
 
     await logAudit({
       paymentId: payment.id,

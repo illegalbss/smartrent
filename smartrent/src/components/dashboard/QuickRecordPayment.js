@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import ConfirmPaymentSheet from "../payments/ConfirmPaymentSheet";
 import { showPaymentSuccess } from "../../utils/paymentSuccess";
 import { tenantsApi } from "../../api/tenants";
-import { paymentsApi } from "../../api/payments";
+import { paymentsApi, newClientRef } from "../../api/payments";
 import { dashboardApi } from "../../api/dashboard";
 import { formatDate, formatNaira } from "./UiKit";
 import { useDocumentPreview } from "../documents/DocumentPreview";
@@ -29,6 +29,7 @@ function periodLabel(p) {
 // and success screen as the tenant page — nothing is saved until "Confirm and save".
 export default function QuickRecordPayment() {
   const preview = useDocumentPreview();
+  const clientRef = useRef(null);
   const [tenants, setTenants] = useState([]);
   const [ledger, setLedger] = useState(null);
   const [form, setForm] = useState({ tenantId: "", amount: "", datePaid: today(), method: "Transfer", status: "PAID", notes: "" });
@@ -64,6 +65,7 @@ export default function QuickRecordPayment() {
     if (!form.datePaid) return setFormError("Enter the date it was paid.");
     setFormError("");
     setSaveError("");
+    clientRef.current = newClientRef(); // reused if "Retry" is pressed
     setConfirming(true);
   }
 
@@ -73,7 +75,11 @@ export default function QuickRecordPayment() {
     let saved;
     try {
       const notes = [`Method: ${form.method}`, form.notes.trim()].filter(Boolean).join(" · ");
-      const res = await paymentsApi.create(tenant.id, { amount: Number(form.amount), datePaid: form.datePaid, status: form.status, notes });
+      const res = await paymentsApi.createChecked(
+        tenant.id,
+        { amount: Number(form.amount), datePaid: form.datePaid, status: form.status, notes },
+        clientRef.current
+      );
       saved = res.data;
     } catch (err) {
       setSaveError(err.message); // keep the sheet open with Retry

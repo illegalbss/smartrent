@@ -53,7 +53,11 @@ async function request(path, { method = "GET", body } = {}) {
       if (!window.location.pathname.startsWith("/login")) window.location.assign("/login?ended=1");
     }
     const message = json?.error || `Request failed (${res.status})`;
-    throw new Error(message);
+    const error = new Error(message);
+    // Lets callers react to specific cases (e.g. POSSIBLE_DUPLICATE).
+    error.code = json?.code;
+    error.status = res.status;
+    throw error;
   }
   return json;
 }

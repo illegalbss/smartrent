@@ -2,7 +2,7 @@ const bcrypt = require("bcryptjs");
 const { validationResult } = require("express-validator");
 const prisma = require("../config/prisma");
 const { signToken } = require("../utils/jwt");
-const { computeTenantPaymentStatus } = require("../services/tenantPaymentStatus");
+const { tenantAccountStatus } = require("../services/accounts");
 const { normalizePhone, looksLikeEmail } = require("../utils/phone");
 
 function sanitize(tenant) {
@@ -88,16 +88,12 @@ async function getProfile(req, res, next) {
       where: { id: req.auth.id },
       include: {
         room: { include: { property: { select: { name: true, address: true, ownershipType: true } } } },
-        payments: { orderBy: { datePaid: "desc" }, take: 1 },
+        payments: { orderBy: { datePaid: "desc" } },
       },
     });
     if (!tenant) return res.status(404).json({ success: false, error: "Tenant not found." });
 
-    const paymentStatus = computeTenantPaymentStatus({
-      room: tenant.room,
-      latestPayment: tenant.payments[0] || null,
-      fallbackDueDate: tenant.dateCommencement,
-    });
+    const { ledger, ...paymentStatus } = tenantAccountStatus(tenant);
 
     // Only offer "Pay rent online" when it can actually work: the landlord has
     // the add-on, a payout account, and real Paystack keys are configured.

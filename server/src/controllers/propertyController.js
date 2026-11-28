@@ -2,7 +2,7 @@ const { validationResult } = require("express-validator");
 const prisma = require("../config/prisma");
 const storage = require("../services/storage");
 const { summarizePayments } = require("../services/financeSummary");
-const { computeTenantPaymentStatus } = require("../services/tenantPaymentStatus");
+const { loadPortfolio, propertyOutstanding } = require("../services/portfolio");
 const { annualizedRent } = require("../services/rentFrequency");
 
 function withPhotoFlag(property) {
@@ -21,18 +21,8 @@ async function listProperties(req, res, next) {
     const allRoomIds = properties.flatMap((p) => p.rooms.map((r) => r.id));
     const roomToProperty = new Map(properties.flatMap((p) => p.rooms.map((r) => [r.id, p.id])));
 
-    const [tenantsWithRooms, allPayments] = await Promise.all([
-      allRoomIds.length
-        ? prisma.tenant.findMany({
-            where: { roomId: { in: allRoomIds } },
-            select: {
-              roomId: true,
-              dateCommencement: true,
-              room: { select: { rentAmount: true } },
-              payments: { orderBy: { datePaid: "desc" }, take: 1, select: { status: true, amount: true, coverageEnd: true } },
-            },
-          })
-        : Promise.resolve([]),
+    const [portfolio, allPayments] = await Promise.all([
+      loadPortfolio(req.landlordId),
       // Actual payments, so "income" reflects real money collected — never a
       // projection from potential rent, which would show a number even for
       // a vacant room with zero tenants.
@@ -44,18 +34,12 @@ async function listProperties(req, res, next) {
         : Promise.resolve([]),
     ]);
 
+    // Current tenants per property; outstanding from the shared accounts
+    // (includes anything former tenants still owe on this property).
     const tenantCountByProperty = new Map();
-    const outstandingByProperty = new Map();
-    for (const t of tenantsWithRooms) {
-      const propertyId = roomToProperty.get(t.roomId);
-      if (!propertyId) continue;
-      tenantCountByProperty.set(propertyId, (tenantCountByProperty.get(propertyId) || 0) + 1);
-      const { outstanding } = computeTenantPaymentStatus({
-        room: t.room,
-        latestPayment: t.payments[0] || null,
-        fallbackDueDate: t.dateCommencement,
-      });
-      outstandingByProperty.set(propertyId, (outstandingByProperty.get(propertyId) || 0) + outstanding);
+    for (const a of portfolio.accounts) {
+      const propertyId = a.tenant.roomId ? roomToProperty.get(a.tenant.roomId) : null;
+      if (propertyId) tenantCountByProperty.set(propertyId, (tenantCountByProperty.get(propertyId) || 0) + 1);
     }
 
     const paymentsByProperty = new Map();
@@ -80,7 +64,7 @@ async function listProperties(req, res, next) {
         tenantCount: tenantCountByProperty.get(p.id) || 0,
         monthlyIncome: collectedThisMonth,
         collectedThisYear,
-        outstanding: Math.round((outstandingByProperty.get(p.id) || 0) * 100) / 100,
+        outstanding: propertyOutstanding(portfolio, p.id),
       });
     });
 

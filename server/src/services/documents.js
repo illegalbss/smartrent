@@ -5,6 +5,8 @@ const fs = require("fs");
 const path = require("path");
 const PDFKit = require("pdfkit");
 const { frequencyLabel } = require("./rentFrequency");
+// Every balance on a document comes from the shared accounts rules.
+const { buildLedger, tenantAccountStatus } = require("./accounts");
 
 const C = {
   burgundy: "#5C1010",
@@ -90,89 +92,6 @@ function fileSafe(name) {
       .replace(/\s+/g, "_")
       .slice(0, 60) || "Tenant"
   );
-}
-
-// ---------------------------------------------------------------------------
-// Ledger: rent charges (debits) and payments (credits) with a running
-// balance. Used by the statement, the invoice and the receipt's balance.
-//
-// Each payment covers a period (coverageStart..coverageEnd). A period's
-// charge is the rent; if a payment in it is marked PAID the period is
-// settled, so its charge equals what was actually paid (this also handles
-// old periods billed at an earlier rent). Periods that lapsed with no
-// payment since are charged at the current rent, one per billing cycle.
-function buildLedger(tenant, now = new Date()) {
-  const room = tenant.room || null;
-  const rent = room ? Number(room.rentAmount) : 0;
-  const freq = room?.rentFrequency || "YEARLY";
-  const payments = [...(tenant.payments || [])].sort((a, b) => new Date(a.datePaid) - new Date(b.datePaid));
-
-  const periods = new Map();
-  for (const p of payments) {
-    const key = p.coverageStart ? new Date(p.coverageStart).toISOString().slice(0, 10) : `single-${p.id}`;
-    if (!periods.has(key)) periods.set(key, { start: p.coverageStart, end: p.coverageEnd, payments: [] });
-    periods.get(key).payments.push(p);
-  }
-
-  const entries = [];
-  const unpaid = [];
-  const periodByPayment = new Map();
-  for (const period of periods.values()) {
-    const credits = period.payments.filter((p) => p.status !== "OWING").reduce((s, p) => s + Number(p.amount), 0);
-    const settled = period.payments.some((p) => p.status === "PAID");
-    const charge = settled || !room ? credits : Math.max(rent, credits);
-    const chargeDate = period.start || period.payments[0].datePaid;
-    const label = period.start ? `${fmtDate(period.start)} – ${fmtDate(period.end)}` : fmtDate(chargeDate);
-    if (charge > 0) {
-      entries.push({ date: chargeDate, kind: "charge", description: `Rent charge: ${label}`, debit: charge, credit: 0 });
-    }
-    for (const p of period.payments) {
-      periodByPayment.set(p.id, { charge, period });
-      if (p.status === "OWING") {
-        entries.push({ date: p.datePaid, kind: "note", description: `Recorded as owing (${label})`, debit: 0, credit: 0 });
-        continue;
-      }
-      const remark = remarksOf(p);
-      entries.push({
-        date: p.datePaid,
-        kind: "payment",
-        description: `Payment received – ${methodOf(p)} · Receipt ${receiptNo(p)}${remark ? ` · ${remark}` : ""}`,
-        debit: 0,
-        credit: Number(p.amount),
-      });
-    }
-    if (charge - credits > 0.005) {
-      unpaid.push({ start: period.start, end: period.end, amount: charge - credits, label: `Unpaid balance (${money(credits)} paid of ${money(charge)})` });
-    }
-  }
-
-  // Lapsed periods since the last covered one (or since move-in if no payments).
-  if (room) {
-    const lastEnd = payments.reduce((max, p) => (p.coverageEnd && (!max || new Date(p.coverageEnd) > max) ? new Date(p.coverageEnd) : max), null);
-    let start = lastEnd || (payments.length === 0 && tenant.dateCommencement ? new Date(tenant.dateCommencement) : null);
-    let guard = 0;
-    while (start && start <= now && guard++ < 36) {
-      const end = addInterval(start, freq);
-      const label = `${fmtDate(start)} – ${fmtDate(end)}`;
-      entries.push({ date: start, kind: "charge", description: `Rent charge: ${label} (not yet paid)`, debit: rent, credit: 0 });
-      unpaid.push({ start, end, amount: rent, label: `Rent – ${room.roomNumber}` });
-      start = end;
-    }
-  }
-
-  // Oldest first; on the same day the charge comes before the payment.
-  const order = { charge: 0, note: 1, payment: 2 };
-  entries.sort((a, b) => new Date(a.date) - new Date(b.date) || order[a.kind] - order[b.kind]);
-  let balance = 0;
-  let totalDebit = 0;
-  let totalCredit = 0;
-  for (const e of entries) {
-    balance += e.debit - e.credit;
-    totalDebit += e.debit;
-    totalCredit += e.credit;
-    e.balance = balance;
-  }
-  return { entries, unpaid, balance: Math.round(balance * 100) / 100, totalDebit, totalCredit, periodByPayment, rent, freq };
 }
 
 // ---------------------------------------------------------------------------
@@ -516,7 +435,10 @@ function renderInvoice({ tenant, landlord, status, invoiceNo }) {
   }
   // Same due date and overdue rule as the dashboard (end of the period
   // last paid for); a part-paid current period is due, not overdue.
-  const total = items.reduce((s, i) => s + i.amount, 0);
+  // Money already paid ahead (credit) reduces what is payable.
+  const itemsTotal = items.reduce((s, i) => s + i.amount, 0);
+  const credit = advance ? Math.max(-ledger.balance, 0) : Math.max(itemsTotal - Math.max(ledger.balance, 0), 0);
+  const total = Math.max(itemsTotal - credit, 0);
   const days = dueDate ? Math.ceil((new Date(dueDate) - new Date()) / 86400000) : null;
   const overdue = !advance && Boolean(status.isOverdue);
 
@@ -559,7 +481,8 @@ function renderInvoice({ tenant, landlord, status, invoiceNo }) {
   );
   y += 12;
   y = totals(doc, y, [
-    ["Subtotal", money(total)],
+    ["Subtotal", money(itemsTotal)],
+    ...(credit > 0.005 ? [["Less: credit on account", money(credit), { color: C.green }]] : []),
     ["Total payable", money(total), { big: true }],
   ]);
 

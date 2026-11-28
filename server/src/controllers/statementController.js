@@ -1,5 +1,5 @@
 const prisma = require("../config/prisma");
-const { computeTenantPaymentStatus } = require("../services/tenantPaymentStatus");
+const { tenantAccountStatus } = require("../services/accounts");
 const { renderReceipt, renderInvoice, renderStatement, renderFinancialReport, fileSafe, MONTH_NAMES } = require("../services/documents");
 
 // Everything the documents need, from the database.
@@ -74,8 +74,7 @@ async function downloadInvoice(req, res, next) {
     if (!tenant) return res.status(404).json({ success: false, error: "Tenant not found." });
     if (!tenant.room) return res.status(409).json({ success: false, error: "Tenant is not assigned to a room." });
 
-    const latest = tenant.payments[tenant.payments.length - 1] || null;
-    const status = computeTenantPaymentStatus({ room: tenant.room, latestPayment: latest, fallbackDueDate: tenant.dateCommencement });
+    const status = tenantAccountStatus(tenant);
     const landlord = await landlordInfo(req.landlordId);
     const stamp = today().replace(/-/g, "");
     const invoiceNo = `INV-${tenant.id.slice(-6).toUpperCase()}-${stamp}`;

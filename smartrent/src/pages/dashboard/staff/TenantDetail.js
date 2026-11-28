@@ -32,7 +32,7 @@ import FormField from "../../../components/FormField";
 import { STAFF_NAV } from "../../../config/navigation";
 import { tenantsApi } from "../../../api/tenants";
 import { propertiesApi, roomsApi } from "../../../api/properties";
-import { paymentsApi } from "../../../api/payments";
+import { paymentsApi, newClientRef } from "../../../api/payments";
 import { documentsApi } from "../../../api/documents";
 import { complaintsApi } from "../../../api/complaints";
 import { noticesApi } from "../../../api/notices";
@@ -74,6 +74,9 @@ function TenantEditForm({ tenant, onSubmit, onCancel, submitting, error }) {
     securityDeposit: tenant.securityDeposit || "",
     propertyId: tenant.room?.propertyId || "",
     roomId: tenant.roomId || "",
+    accountStartDate: tenant.accountStartDate?.slice(0, 10) || "",
+    openingBalance: tenant.openingBalance ? String(Number(tenant.openingBalance)) : "",
+    openingBalanceNote: tenant.openingBalanceNote || "",
   });
   const [properties, setProperties] = useState([]);
   const [rooms, setRooms] = useState([]);
@@ -104,7 +107,14 @@ function TenantEditForm({ tenant, onSubmit, onCancel, submitting, error }) {
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        onSubmit({ ...form, roomId: form.roomId || null, securityDeposit: form.securityDeposit ? Number(form.securityDeposit) : null });
+        onSubmit({
+          ...form,
+          roomId: form.roomId || null,
+          securityDeposit: form.securityDeposit ? Number(form.securityDeposit) : null,
+          accountStartDate: form.accountStartDate || null,
+          openingBalance: form.openingBalance ? Number(form.openingBalance) : null,
+          openingBalanceNote: form.openingBalanceNote.trim() || null,
+        });
       }}
     >
       <FormField label="Tenant's Name" name="name" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} required />
@@ -163,6 +173,36 @@ function TenantEditForm({ tenant, onSubmit, onCancel, submitting, error }) {
         value={form.securityDeposit}
         onChange={(e) => setForm((f) => ({ ...f, securityDeposit: e.target.value }))}
       />
+      {/* Account set-up: when rent starts being charged and any old debt. */}
+      <fieldset className="mb-4 rounded-xl border border-[#E8DFCF] bg-[#FBF7F0] p-4">
+        <legend className="px-1 text-sm font-bold text-ink-800">Rent account</legend>
+        <p className="m-0 mb-3 text-xs leading-relaxed text-ink-500">
+          Rent is charged from this date, one period at a time, until it is paid. If the tenant has already paid up to a later date that isn't recorded here, set
+          that date. Enter any old debt they owed before using RentaFlow as the balance brought forward.
+        </p>
+        <FormField
+          label="Charge rent from"
+          name="accountStartDate"
+          type="date"
+          value={form.accountStartDate}
+          onChange={(e) => setForm((f) => ({ ...f, accountStartDate: e.target.value }))}
+        />
+        <div className="grid grid-cols-1 gap-x-3 sm:grid-cols-2">
+          <FormField
+            label="Balance brought forward (₦, old debt)"
+            name="openingBalance"
+            type="number"
+            value={form.openingBalance}
+            onChange={(e) => setForm((f) => ({ ...f, openingBalance: e.target.value }))}
+          />
+          <FormField
+            label="What is it for? (optional)"
+            name="openingBalanceNote"
+            value={form.openingBalanceNote}
+            onChange={(e) => setForm((f) => ({ ...f, openingBalanceNote: e.target.value }))}
+          />
+        </div>
+      </fieldset>
       {error && <p className="mb-4 text-sm font-medium text-red-500">{error}</p>}
       <div className="flex gap-3">
         <button type="button" onClick={onCancel} className="flex-1 rounded-xl border border-ink-200 py-2.5 text-sm font-bold text-ink-600 hover:bg-ink-50">
@@ -856,7 +896,8 @@ export default function TenantDetail() {
       // Nothing is saved yet — the confirm sheet comes first.
       setPaymentModal(null);
       setConfirmError("");
-      setPendingPayment(form);
+      // One reference per confirmation, reused if "Retry" is pressed.
+      setPendingPayment({ ...form, clientRef: newClientRef() });
       return;
     }
     setSubmitting(true);
@@ -881,7 +922,7 @@ export default function TenantDetail() {
     let saved;
     try {
       const notes = [`Method: ${form.method}`, form.notes?.trim()].filter(Boolean).join(" · ");
-      const res = await paymentsApi.create(id, { ...paymentPayload(form), notes });
+      const res = await paymentsApi.createChecked(id, { ...paymentPayload(form), notes }, form.clientRef);
       saved = res.data;
     } catch (err) {
       // Not saved: keep the sheet open with the error and a Retry button.

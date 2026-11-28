@@ -30,8 +30,13 @@ import { tenantsApi } from "../../../api/tenants";
 
 const FREQUENCY_LABEL = { MONTHLY: "month", QUARTERLY: "quarter", YEARLY: "year" };
 
-function RoomForm({ initial, isCommercial, onSubmit, onCancel, submitting, error }) {
-  const [form, setForm] = useState(initial || { roomNumber: "", rentAmount: "", rentFrequency: isCommercial ? "MONTHLY" : "YEARLY" });
+function RoomForm({ initial, isCommercial: propertyIsCommercial, onSubmit, onCancel, submitting, error }) {
+  const [form, setForm] = useState(() => ({
+    unitType: propertyIsCommercial ? "COMMERCIAL" : "RESIDENTIAL",
+    ...(initial || { roomNumber: "", rentAmount: "", rentFrequency: propertyIsCommercial ? "MONTHLY" : "YEARLY" }),
+  }));
+  // Each unit is a residential unit or a store, so one property can be mixed-use.
+  const isCommercial = form.unitType === "COMMERCIAL";
 
   return (
     <form
@@ -40,6 +45,28 @@ function RoomForm({ initial, isCommercial, onSubmit, onCancel, submitting, error
         onSubmit(form);
       }}
     >
+      <div className="mb-4">
+        <span className="mb-1.5 block text-sm font-semibold text-ink-700">Type of unit</span>
+        <div className="grid grid-cols-2 gap-2" role="group" aria-label="Type of unit">
+          {[
+            ["RESIDENTIAL", "Residential unit", "Flat, room or apartment"],
+            ["COMMERCIAL", "Store / shop", "Rented to a business"],
+          ].map(([value, label, sub]) => (
+            <button
+              type="button"
+              key={value}
+              aria-pressed={form.unitType === value}
+              onClick={() => setForm((f) => ({ ...f, unitType: value }))}
+              className={`rounded-xl border px-3 py-2.5 text-left transition ${
+                form.unitType === value ? "border-brand-500 bg-brand-50" : "border-ink-200 hover:border-brand-300"
+              }`}
+            >
+              <span className={`block text-sm font-bold ${form.unitType === value ? "text-brand-700" : "text-ink-800"}`}>{label}</span>
+              <span className="block text-xs text-ink-400">{sub}</span>
+            </button>
+          ))}
+        </div>
+      </div>
       <FormField
         label={isCommercial ? "Unit / Shop Number" : "Room / Apartment Number"}
         name="roomNumber"
@@ -202,7 +229,7 @@ export default function PropertyDetail() {
     setSubmitting(true);
     setFormError("");
     try {
-      const payload = { roomNumber: form.roomNumber, rentAmount: Number(form.rentAmount), rentFrequency: form.rentFrequency };
+      const payload = { roomNumber: form.roomNumber, rentAmount: Number(form.rentAmount), rentFrequency: form.rentFrequency, unitType: form.unitType };
       if (modal.mode === "add") {
         await roomsApi.create(id, payload);
       } else {
@@ -609,7 +636,7 @@ export default function PropertyDetail() {
           <RoomForm
             initial={
               modal.mode === "edit"
-                ? { roomNumber: modal.room.roomNumber, rentAmount: modal.room.rentAmount, rentFrequency: modal.room.rentFrequency || "YEARLY" }
+                ? { roomNumber: modal.room.roomNumber, rentAmount: modal.room.rentAmount, rentFrequency: modal.room.rentFrequency || "YEARLY", unitType: modal.room.unitType || "RESIDENTIAL" }
                 : undefined
             }
             isCommercial={isCommercial}

@@ -33,6 +33,8 @@ router.post(
     body("dateCommencement").optional({ checkFalsy: true }).isISO8601().withMessage("Invalid commencement date."),
     body("dateExpiration").optional({ checkFalsy: true }).isISO8601().withMessage("Invalid expiration date."),
     body("dateRenewal").optional({ checkFalsy: true }).isISO8601().withMessage("Invalid renewal date."),
+    body("accountStartDate").optional({ nullable: true, checkFalsy: true }).isISO8601().withMessage("Invalid 'charge rent from' date."),
+    body("openingBalance").optional({ nullable: true, checkFalsy: true }).isFloat({ min: 0 }).withMessage("Balance brought forward must be zero or more."),
   ],
   registerTenant
 );
@@ -47,6 +49,8 @@ router.put(
     body("dateCommencement").optional({ nullable: true, checkFalsy: true }).isISO8601().withMessage("Invalid commencement date."),
     body("dateExpiration").optional({ nullable: true, checkFalsy: true }).isISO8601().withMessage("Invalid expiration date."),
     body("dateRenewal").optional({ nullable: true, checkFalsy: true }).isISO8601().withMessage("Invalid renewal date."),
+    body("accountStartDate").optional({ nullable: true, checkFalsy: true }).isISO8601().withMessage("Invalid 'charge rent from' date."),
+    body("openingBalance").optional({ nullable: true, checkFalsy: true }).isFloat({ min: 0 }).withMessage("Balance brought forward must be zero or more."),
   ],
   updateTenant
 );

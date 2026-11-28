@@ -1,6 +1,8 @@
 const { validationResult } = require("express-validator");
 const prisma = require("../config/prisma");
 
+const UNIT_TYPES = ["RESIDENTIAL", "COMMERCIAL"];
+
 async function listRooms(req, res, next) {
   try {
     const property = await prisma.property.findFirst({
@@ -49,6 +51,9 @@ async function createRoom(req, res, next) {
     }
 
     const { roomNumber, rentAmount, rentFrequency, status } = req.body;
+    // Residential unit or store; defaults to the property's type, so a
+    // mixed-use property can hold both.
+    const unitType = UNIT_TYPES.includes(req.body.unitType) ? req.body.unitType : property.propertyType === "COMMERCIAL" ? "COMMERCIAL" : "RESIDENTIAL";
     const existing = await prisma.room.findFirst({ where: { propertyId: property.id, roomNumber } });
     if (existing) {
       return res.status(409).json({ success: false, error: "A room with this number already exists on this property." });
@@ -61,6 +66,7 @@ async function createRoom(req, res, next) {
         rentAmount,
         rentFrequency: rentFrequency || "YEARLY",
         status: status || "VACANT",
+        unitType,
       },
     });
     res.status(201).json({ success: true, data: room });
@@ -88,8 +94,16 @@ async function updateRoom(req, res, next) {
         ...(rentAmount !== undefined && { rentAmount }),
         ...(rentFrequency !== undefined && { rentFrequency }),
         ...(status !== undefined && { status }),
+        ...(UNIT_TYPES.includes(req.body.unitType) && { unitType: req.body.unitType }),
       },
     });
+    // Keep the tenant's label (tenant vs shop owner) in step with the unit.
+    if (UNIT_TYPES.includes(req.body.unitType) && req.body.unitType !== room.unitType) {
+      await prisma.tenant.updateMany({
+        where: { roomId: room.id },
+        data: { occupantType: req.body.unitType === "COMMERCIAL" ? "SHOP_OWNER" : "RESIDENTIAL_TENANT" },
+      });
+    }
     res.json({ success: true, data: updated });
   } catch (err) {
     next(err);

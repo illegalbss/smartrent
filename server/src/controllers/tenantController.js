@@ -2,7 +2,7 @@ const crypto = require("crypto");
 const { validationResult } = require("express-validator");
 const prisma = require("../config/prisma");
 const storage = require("../services/storage");
-const { computeTenantPaymentStatus } = require("../services/tenantPaymentStatus");
+const { tenantAccountStatus } = require("../services/accounts");
 const { summarizePayments } = require("../services/financeSummary");
 const { normalizePhone } = require("../utils/phone");
 
@@ -14,12 +14,9 @@ function sanitize(tenant) {
 // Table view per the brief: S/N (frontend), Name, Room, Date Packed In,
 // Date of Last Payment, Coverage of Payment, Date of Expiration, Phone.
 function toTableRow(tenant) {
+  // payments are loaded newest first; the balance uses all of them.
   const lastPayment = tenant.payments[0] || null;
-  const paymentStatus = computeTenantPaymentStatus({
-    room: tenant.room,
-    latestPayment: lastPayment,
-    fallbackDueDate: tenant.dateCommencement,
-  });
+  const paymentStatus = tenantAccountStatus(tenant);
   return {
     id: tenant.id,
     name: tenant.name,
@@ -48,7 +45,32 @@ function toTableRow(tenant) {
     nextDueDate: paymentStatus.nextDueDate,
     daysUntilDue: paymentStatus.daysUntilDue,
     isOverdue: paymentStatus.isOverdue,
+    accountStatus: paymentStatus.accountStatus,
+    unitType: tenant.room?.unitType || null,
   };
+}
+
+// Account start date + balance brought forward (see services/accounts.js).
+// A new tenant is charged from the later of their move-in date and today,
+// so registering an existing tenant never invents years of old debt; any
+// real old debt is entered as the opening balance.
+function accountFields(body, { dateCommencement, isNew }) {
+  const out = {};
+  if (body.accountStartDate !== undefined) {
+    out.accountStartDate = body.accountStartDate ? new Date(body.accountStartDate) : null;
+  } else if (isNew) {
+    const today = new Date(new Date().toISOString().slice(0, 10));
+    const moveIn = dateCommencement ? new Date(dateCommencement) : null;
+    out.accountStartDate = moveIn && moveIn > today ? moveIn : today;
+  }
+  if (body.openingBalance !== undefined) {
+    const n = Number(body.openingBalance);
+    out.openingBalance = Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
+  }
+  if (body.openingBalanceNote !== undefined) {
+    out.openingBalanceNote = body.openingBalanceNote ? String(body.openingBalanceNote).slice(0, 200) : null;
+  }
+  return out;
 }
 
 async function registerTenant(req, res, next) {
@@ -90,13 +112,12 @@ async function registerTenant(req, res, next) {
     if (roomId) {
       room = await prisma.room.findFirst({
         where: { id: roomId, property: { landlordId: req.landlordId } },
-        include: { property: { select: { propertyType: true } } },
       });
       if (!room) return res.status(404).json({ success: false, error: "Room not found." });
       if (room.status === "OCCUPIED") {
         return res.status(409).json({ success: false, error: "This room already has a tenant." });
       }
-      resolvedOccupantType = room.property.propertyType === "COMMERCIAL" ? "SHOP_OWNER" : "RESIDENTIAL_TENANT";
+      resolvedOccupantType = room.unitType === "COMMERCIAL" ? "SHOP_OWNER" : "RESIDENTIAL_TENANT";
     }
 
     // Tenants log in with their phone number or email, so an invite needs at
@@ -114,6 +135,7 @@ async function registerTenant(req, res, next) {
         dateCommencement: dateCommencement ? new Date(dateCommencement) : null,
         dateExpiration: dateExpiration ? new Date(dateExpiration) : null,
         dateRenewal: dateRenewal ? new Date(dateRenewal) : null,
+        ...accountFields(req.body, { dateCommencement, isNew: true }),
         securityDeposit: securityDeposit || null,
         businessName: businessName || null,
         cacNumber: cacNumber || null,
@@ -163,7 +185,7 @@ async function listTenants(req, res, next) {
         where,
         include: {
           room: { include: { property: { select: { name: true, propertyType: true } } } },
-          payments: { orderBy: { datePaid: "desc" }, take: 1 },
+          payments: { orderBy: { datePaid: "desc" } },
         },
         orderBy: { createdAt: "desc" },
         skip,
@@ -194,11 +216,7 @@ async function getTenant(req, res, next) {
     });
     if (!tenant) return res.status(404).json({ success: false, error: "Tenant not found." });
 
-    const paymentStatus = computeTenantPaymentStatus({
-      room: tenant.room,
-      latestPayment: tenant.payments[0] || null,
-      fallbackDueDate: tenant.dateCommencement,
-    });
+    const { ledger, ...paymentStatus } = tenantAccountStatus(tenant);
     const finance = summarizePayments(tenant.payments);
 
     res.json({ success: true, data: { ...sanitize(tenant), paymentStatus, finance } });
@@ -260,14 +278,13 @@ async function updateTenant(req, res, next) {
       if (roomId) {
         const newRoom = await prisma.room.findFirst({
           where: { id: roomId, property: { landlordId: req.landlordId } },
-          include: { property: { select: { propertyType: true } } },
         });
         if (!newRoom) return res.status(404).json({ success: false, error: "Room not found." });
         if (newRoom.status === "OCCUPIED") {
           return res.status(409).json({ success: false, error: "This room already has a tenant." });
         }
         await prisma.room.update({ where: { id: newRoom.id }, data: { status: "OCCUPIED" } });
-        occupantTypeUpdate = newRoom.property.propertyType === "COMMERCIAL" ? "SHOP_OWNER" : "RESIDENTIAL_TENANT";
+        occupantTypeUpdate = newRoom.unitType === "COMMERCIAL" ? "SHOP_OWNER" : "RESIDENTIAL_TENANT";
       }
       if (tenant.roomId) {
         await prisma.room.update({ where: { id: tenant.roomId }, data: { status: "VACANT" } });
@@ -291,6 +308,7 @@ async function updateTenant(req, res, next) {
         ...(cacNumber !== undefined && { cacNumber: cacNumber || null }),
         ...(nextOfKinName !== undefined && { nextOfKinName: nextOfKinName || null }),
         ...(nextOfKinPhone !== undefined && { nextOfKinPhone: nextOfKinPhone || null }),
+        ...accountFields(req.body, { isNew: false }),
       },
     });
     res.json({ success: true, data: { ...sanitize(updated), ...(newInviteToken && { inviteToken: newInviteToken }) } });
