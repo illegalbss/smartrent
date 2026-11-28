@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   FaArrowLeft,
   FaPlus,
@@ -176,10 +176,19 @@ export default function PropertyDetail() {
   const [tenants, setTenants] = useState(null);
   const [error, setError] = useState("");
   const [modal, setModal] = useState(null);
+  const [searchParams, setSearchParams] = useSearchParams();
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
   const [photoUploading, setPhotoUploading] = useState(false);
+
+  // "Add store" from the Stores page lands here with ?add=store.
+  useEffect(() => {
+    if (searchParams.get("add") === "store") {
+      setModal({ mode: "add", unitType: "COMMERCIAL" });
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [editPropertyModal, setEditPropertyModal] = useState(false);
   const [deletePropertyConfirm, setDeletePropertyConfirm] = useState(false);
@@ -637,7 +646,9 @@ export default function PropertyDetail() {
             initial={
               modal.mode === "edit"
                 ? { roomNumber: modal.room.roomNumber, rentAmount: modal.room.rentAmount, rentFrequency: modal.room.rentFrequency || "YEARLY", unitType: modal.room.unitType || "RESIDENTIAL" }
-                : undefined
+                : modal.unitType === "COMMERCIAL"
+                  ? { roomNumber: "", rentAmount: "", rentFrequency: "MONTHLY", unitType: "COMMERCIAL" }
+                  : undefined
             }
             isCommercial={isCommercial}
             onSubmit={handleSubmit}

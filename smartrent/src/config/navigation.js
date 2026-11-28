@@ -12,6 +12,10 @@ import {
   FaWallet,
   FaFolderOpen,
   FaHistory,
+  FaStore,
+  FaBalanceScale,
+  FaLandmark,
+  FaChartBar,
 } from "react-icons/fa";
 
 // Shared by Landlord and Secretary — both operate within the landlord's portfolio.
@@ -20,8 +24,12 @@ import {
 export const STAFF_NAV = [
   { to: "/dashboard/staff", label: "Overview", icon: FaTh, end: true },
   { to: "/dashboard/staff/properties", label: "Properties", icon: FaBuilding },
+  { to: "/dashboard/staff/stores", label: "Stores", icon: FaStore },
   { to: "/dashboard/staff/tenants", label: "Rooms & Tenants", icon: FaUsers },
   { to: "/dashboard/staff/payments", label: "Rent & Payments", icon: FaMoneyBillWave },
+  { to: "/dashboard/staff/accounts/property", label: "Property Accounts", icon: FaBalanceScale },
+  { to: "/dashboard/staff/accounts", label: "General Account", icon: FaLandmark, end: true },
+  { to: "/dashboard/staff/reports", label: "Financial Reports", icon: FaChartBar },
   { to: "/dashboard/staff/maintenance", label: "Maintenance", icon: FaTools },
   { to: "/dashboard/staff/complaints", label: "Messages", icon: FaComments, badge: "openComplaints" },
   { to: "/dashboard/staff/documents", label: "Documents", icon: FaFolderOpen },

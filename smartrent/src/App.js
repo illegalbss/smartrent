@@ -21,6 +21,8 @@ import TenantDetail from "./pages/dashboard/staff/TenantDetail";
 import PaymentLedger from "./pages/dashboard/staff/PaymentLedger";
 import Documents from "./pages/dashboard/staff/Documents";
 import History from "./pages/dashboard/staff/History";
+import Accounts from "./pages/dashboard/staff/Accounts";
+import Reports from "./pages/dashboard/staff/Reports";
 import StaffMaintenance from "./pages/dashboard/staff/Maintenance";
 import StaffNotices from "./pages/dashboard/staff/Notices";
 import StaffHouseRules from "./pages/dashboard/staff/HouseRules";
@@ -144,6 +146,38 @@ export default function App() {
           element={
             <ProtectedRoute role={STAFF_ROLES}>
               <Documents />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/dashboard/staff/stores"
+          element={
+            <ProtectedRoute role={STAFF_ROLES}>
+              <Accounts key="stores" mode="stores" />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/dashboard/staff/accounts"
+          element={
+            <ProtectedRoute role={STAFF_ROLES}>
+              <Accounts key="general" mode="general" />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/dashboard/staff/accounts/property"
+          element={
+            <ProtectedRoute role={STAFF_ROLES}>
+              <Accounts key="property" mode="property" />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/dashboard/staff/reports"
+          element={
+            <ProtectedRoute role={STAFF_ROLES}>
+              <Reports />
             </ProtectedRoute>
           }
         />
