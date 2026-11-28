@@ -6,6 +6,7 @@ import { Badge, EmptyState, formatDate, formatNaira } from "../../../components/
 import { STAFF_NAV } from "../../../config/navigation";
 import { paymentsApi } from "../../../api/payments";
 import { logPrint } from "../../../utils/printReports";
+import { useDocumentPreview } from "../../../components/documents/DocumentPreview";
 
 const ring = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500";
 
@@ -88,6 +89,7 @@ function MethodSplit({ payments }) {
 }
 
 export default function PaymentLedger() {
+  const preview = useDocumentPreview();
   const [month, setMonth] = useState(currentMonth());
   const [ledger, setLedger] = useState(null);
   const [error, setError] = useState("");
@@ -186,7 +188,7 @@ export default function PaymentLedger() {
                       <span>{methodOf(p)}</span>
                       <span>· {receiptNo(p)}</span>
                       <button
-                        onClick={() => paymentsApi.downloadReceipt(p.tenantId, p.id, `Receipt-${p.tenantName}.pdf`)}
+                        onClick={() => preview.open({ title: `Receipt — ${p.tenantName}`, kind: "RECEIPT_PDF", load: () => paymentsApi.receiptFile(p.tenantId, p.id) })}
                         className={`ml-auto min-h-[44px] px-1 font-semibold text-brand-700 hover:underline ${ring}`}
                       >
                         Receipt
@@ -227,7 +229,7 @@ export default function PaymentLedger() {
                         </td>
                         <td className="px-2 py-3.5 text-right">
                           <button
-                            onClick={() => paymentsApi.downloadReceipt(p.tenantId, p.id, `Receipt-${p.tenantName}.pdf`)}
+                            onClick={() => preview.open({ title: `Receipt — ${p.tenantName}`, kind: "RECEIPT_PDF", load: () => paymentsApi.receiptFile(p.tenantId, p.id) })}
                             className={`min-h-[44px] px-1 font-semibold text-brand-700 hover:underline ${ring}`}
                           >
                             Receipt

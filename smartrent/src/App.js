@@ -3,6 +3,7 @@ import { AuthProvider } from "./context/AuthContext";
 import ProtectedRoute from "./components/ProtectedRoute";
 import InstallPrompt from "./components/InstallPrompt";
 import UpdateBanner from "./components/UpdateBanner";
+import { DocumentPreviewProvider } from "./components/documents/DocumentPreview";
 import Landing from "./pages/Landing";
 import Features from "./pages/Features";
 import PaymentSuccessPreview from "./pages/dev/PaymentSuccessPreview";
@@ -43,6 +44,7 @@ const STAFF_ROLES = ["landlord", "secretary"];
 export default function App() {
   return (
     <AuthProvider>
+      <DocumentPreviewProvider>
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/features" element={<Features />} />
@@ -255,6 +257,7 @@ export default function App() {
 
         <Route path="*" element={<NotFound />} />
       </Routes>
+      </DocumentPreviewProvider>
       <InstallPrompt />
       <UpdateBanner />
     </AuthProvider>

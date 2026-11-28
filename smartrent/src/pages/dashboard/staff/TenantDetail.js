@@ -38,6 +38,7 @@ import { complaintsApi } from "../../../api/complaints";
 import { noticesApi } from "../../../api/notices";
 import { secretariesApi } from "../../../api/secretaries";
 import { useAuth } from "../../../context/AuthContext";
+import { useDocumentPreview } from "../../../components/documents/DocumentPreview";
 
 const DOC_TYPES = [
   { value: "REFEREE_FORM", label: "Referee Form" },
@@ -292,6 +293,7 @@ function OverviewTab({ tenant }) {
 }
 
 function PaymentsTab({ tenant, tenantId, onAdd, onEdit, onDelete }) {
+  const preview = useDocumentPreview();
   return (
     <Card
       title="Payment History"
@@ -331,9 +333,9 @@ function PaymentsTab({ tenant, tenantId, onAdd, onEdit, onDelete }) {
                   <td className="py-2.5 pr-4">
                     <div className="flex gap-2.5">
                       <button
-                        onClick={() => paymentsApi.downloadReceipt(tenantId, p.id, `Receipt-${p.id.slice(-8)}.pdf`)}
+                        onClick={() => preview.open({ title: `Receipt #${p.id.slice(-8).toUpperCase()}`, kind: "RECEIPT_PDF", load: () => paymentsApi.receiptFile(tenantId, p.id) })}
                         className="text-ink-400 hover:text-brand-600"
-                        title="Download Receipt"
+                        title="Preview and download receipt"
                       >
                         <FaFileDownload size={13} />
                       </button>
@@ -776,6 +778,7 @@ function LeaseInfoTab({ tenant }) {
 
 export default function TenantDetail() {
   const { id } = useParams();
+  const preview = useDocumentPreview();
   const navigate = useNavigate();
   const [tenant, setTenant] = useState(null);
   const [error, setError] = useState("");
@@ -1106,21 +1109,24 @@ export default function TenantDetail() {
               <FaMoneyBillWave size={12} /> Record Payment
             </button>
             <button
-              onClick={() => tenant.payments[0] && paymentsApi.downloadReceipt(id, tenant.payments[0].id, `Receipt-${tenant.name}.pdf`)}
+              onClick={() =>
+                tenant.payments[0] &&
+                preview.open({ title: `Receipt — ${tenant.name}`, kind: "RECEIPT_PDF", load: () => paymentsApi.receiptFile(id, tenant.payments[0].id) })
+              }
               disabled={!tenant.payments[0]}
               className="inline-flex items-center gap-1.5 rounded-xl border border-ink-200 bg-white px-3.5 py-2 text-xs font-bold text-ink-700 hover:border-brand-300 hover:text-brand-600 disabled:opacity-40"
             >
               <FaReceipt size={12} /> Generate Receipt
             </button>
             <button
-              onClick={() => paymentsApi.downloadInvoice(id, `Invoice-${tenant.name}.pdf`)}
+              onClick={() => preview.open({ title: `Invoice — ${tenant.name}`, kind: "INVOICE_PDF", load: () => paymentsApi.invoiceFile(id) })}
               disabled={!tenant.room}
               className="inline-flex items-center gap-1.5 rounded-xl border border-ink-200 bg-white px-3.5 py-2 text-xs font-bold text-ink-700 hover:border-brand-300 hover:text-brand-600 disabled:opacity-40"
             >
               <FaFileInvoiceDollar size={12} /> Generate Invoice
             </button>
             <button
-              onClick={() => paymentsApi.downloadStatement(id, `Statement-${tenant.name}.pdf`)}
+              onClick={() => preview.open({ title: `Statement — ${tenant.name}`, kind: "STATEMENT_PDF", load: () => paymentsApi.statementFile(id) })}
               className="inline-flex items-center gap-1.5 rounded-xl border border-ink-200 bg-white px-3.5 py-2 text-xs font-bold text-ink-700 hover:border-brand-300 hover:text-brand-600"
             >
               <FaPrint size={12} /> Print Statement

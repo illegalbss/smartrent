@@ -28,11 +28,11 @@ if (allowedOrigins.length === 0) {
   console.warn("CORS_ORIGINS is not set — the API accepts browser requests from any website.");
 }
 app.use(
-  cors(
-    allowedOrigins.length
-      ? { origin: (origin, cb) => cb(null, !origin || allowedOrigins.includes(origin)) }
-      : undefined
-  )
+  cors({
+    ...(allowedOrigins.length && { origin: (origin, cb) => cb(null, !origin || allowedOrigins.includes(origin)) }),
+    // Lets the browser read the PDF filename the server picked.
+    exposedHeaders: ["Content-Disposition"],
+  })
 );
 // Captures the raw request body alongside the parsed one — needed to verify
 // the Paystack webhook's HMAC signature, which must be computed over the

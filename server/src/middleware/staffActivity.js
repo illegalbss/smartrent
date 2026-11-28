@@ -27,6 +27,9 @@ const PRINT_KIND = {
   RENT_COLLECTION_REPORT: "Printed the rent collection report",
   PAYMENTS_CSV: "Exported payments to a spreadsheet (CSV)",
   HISTORY_CSV: "Exported the history log to a spreadsheet (CSV)",
+  RECEIPT_PDF: "Downloaded a receipt PDF",
+  INVOICE_PDF: "Downloaded an invoice PDF",
+  STATEMENT_PDF: "Downloaded a statement PDF",
 };
 
 // --- lookups used by `before` ----------------------------------------------
@@ -157,21 +160,21 @@ const RULES = [
     action: "STATEMENT_DOWNLOADED",
     category: "downloads",
     before: ({ p }) => tenantInfo(p.tenantId),
-    summary: ({ pre }) => `Downloaded the account statement of ${pre?.name}`,
+    summary: ({ pre }) => `Generated (previewed) the account statement of ${pre?.name}`,
     entity: ({ p }) => p.tenantId,
   }),
   R("GET", "^/tenants/(?<tenantId>[^/]+)/payments/(?<paymentId>[^/]+)/receipt$", {
     action: "RECEIPT_DOWNLOADED",
     category: "downloads",
     before: ({ p }) => tenantInfo(p.tenantId),
-    summary: ({ pre, p }) => `Downloaded receipt #${p.paymentId.slice(-8).toUpperCase()} for ${pre?.name}`,
+    summary: ({ pre, p }) => `Generated (previewed) receipt #${p.paymentId.slice(-8).toUpperCase()} for ${pre?.name}`,
     entity: ({ p }) => p.paymentId,
   }),
   R("GET", "^/tenants/(?<tenantId>[^/]+)/invoice$", {
     action: "INVOICE_DOWNLOADED",
     category: "downloads",
     before: ({ p }) => tenantInfo(p.tenantId),
-    summary: ({ pre }) => `Downloaded an invoice for ${pre?.name}`,
+    summary: ({ pre }) => `Generated (previewed) an invoice for ${pre?.name}`,
     entity: ({ p }) => p.tenantId,
   }),
 

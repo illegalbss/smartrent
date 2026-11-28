@@ -1,4 +1,4 @@
-import { api, downloadFile } from "./client";
+import { api, downloadFile, fetchFile } from "./client";
 
 export const paymentsApi = {
   listForTenant: (tenantId) => api.get(`/tenants/${tenantId}/payments`),
@@ -13,4 +13,9 @@ export const paymentsApi = {
   downloadStatement: (tenantId, filename) => downloadFile(`/tenants/${tenantId}/payments/statement`, filename),
   downloadReceipt: (tenantId, paymentId, filename) => downloadFile(`/tenants/${tenantId}/payments/${paymentId}/receipt`, filename),
   downloadInvoice: (tenantId, filename) => downloadFile(`/tenants/${tenantId}/invoice`, filename),
+  // For the preview window: the PDF plus the server's filename.
+  statementFile: (tenantId) => fetchFile(`/tenants/${tenantId}/payments/statement`),
+  receiptFile: (tenantId, paymentId) => fetchFile(`/tenants/${tenantId}/payments/${paymentId}/receipt`),
+  invoiceFile: (tenantId) => fetchFile(`/tenants/${tenantId}/invoice`),
+  ownStatementFile: () => fetchFile("/tenant/payments/statement"),
 };

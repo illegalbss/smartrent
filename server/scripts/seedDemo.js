@@ -156,7 +156,7 @@ async function main() {
           coverageStart: p.start,
           coverageEnd: p.end,
           status: p.status,
-          notes: METHODS[methodIndex++ % METHODS.length],
+          notes: `Method: ${METHODS[methodIndex++ % METHODS.length]}`,
           createdById: bySecretary ? secretary.id : landlord.id,
           createdByRole: bySecretary ? "SECRETARY" : "LANDLORD",
           createdAt: datePaid,
