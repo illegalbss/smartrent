@@ -28,6 +28,7 @@ const PRINT_KIND = {
   PAYMENTS_CSV: "Exported payments to a spreadsheet (CSV)",
   HISTORY_CSV: "Exported the history log to a spreadsheet (CSV)",
   RECEIPT_PDF: "Downloaded a receipt PDF",
+  REPORT_PDF: "Downloaded a financial report PDF",
   INVOICE_PDF: "Downloaded an invoice PDF",
   STATEMENT_PDF: "Downloaded a statement PDF",
 };
@@ -175,6 +176,14 @@ const RULES = [
     category: "downloads",
     before: ({ p }) => tenantInfo(p.tenantId),
     summary: ({ pre }) => `Generated (previewed) an invoice for ${pre?.name}`,
+    entity: ({ p }) => p.tenantId,
+  }),
+
+  R("GET", "^/tenants/(?<tenantId>[^/]+)/financial-report$", {
+    action: "REPORT_GENERATED",
+    category: "downloads",
+    before: ({ p }) => tenantInfo(p.tenantId),
+    summary: ({ pre }) => `Generated (previewed) the financial report of ${pre?.name}`,
     entity: ({ p }) => p.tenantId,
   }),
 

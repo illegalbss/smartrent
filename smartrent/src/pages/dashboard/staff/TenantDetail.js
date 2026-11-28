@@ -413,6 +413,8 @@ function FinancialReportsTab({ tenant }) {
 
   const [year, setYear] = useState(years[0]);
   const [month, setMonth] = useState("ALL");
+  const preview = useDocumentPreview();
+  const reportPeriod = month === "ALL" ? String(year) : `${MONTHS[Number(month)]} ${year}`;
 
   const report = computeYearlyReport(tenant.payments, year, tenant.room, month);
 
@@ -437,7 +439,18 @@ function FinancialReportsTab({ tenant }) {
               ))}
             </select>
           </div>
-          <button className="rounded-xl bg-brand-500 px-5 py-2 text-sm font-bold text-white hover:bg-brand-600">Generate Report</button>
+          <button
+            onClick={() =>
+              preview.open({
+                title: `Financial report — ${tenant.name} (${reportPeriod})`,
+                kind: "REPORT_PDF",
+                load: () => paymentsApi.financialReportFile(tenant.id, year, month),
+              })
+            }
+            className="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 px-5 py-2 text-sm font-bold text-white hover:bg-brand-800"
+          >
+            <FaFileInvoiceDollar size={12} aria-hidden="true" /> Generate Report
+          </button>
         </div>
       </Card>
 

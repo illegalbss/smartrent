@@ -18,4 +18,5 @@ export const paymentsApi = {
   receiptFile: (tenantId, paymentId) => fetchFile(`/tenants/${tenantId}/payments/${paymentId}/receipt`),
   invoiceFile: (tenantId) => fetchFile(`/tenants/${tenantId}/invoice`),
   ownStatementFile: () => fetchFile("/tenant/payments/statement"),
+  financialReportFile: (tenantId, year, month) => fetchFile(`/tenants/${tenantId}/financial-report?year=${year}&month=${month}`),
 };

@@ -662,4 +662,157 @@ function renderStatement({ tenant, landlord }) {
   return out;
 }
 
-module.exports = { renderReceipt, renderInvoice, renderStatement, buildLedger, fileSafe, receiptNo };
+// ---------------------------------------------------------------------------
+// FINANCIAL REPORT (one tenant, one year or one month) — same figures as the
+// Financial Reports tab on the tenant page.
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const PERIODS_PER_YEAR = { MONTHLY: 12, QUARTERLY: 4, YEARLY: 1 };
+function lagosParts(d) {
+  const [y, m] = new Date(d).toLocaleDateString("en-CA", { timeZone: "Africa/Lagos", year: "numeric", month: "2-digit" }).split("-");
+  return { year: Number(y), month: Number(m) - 1 };
+}
+
+function financialFigures(tenant, year, month) {
+  const room = tenant.room;
+  const annual = room ? Number(room.rentAmount) * (PERIODS_PER_YEAR[room.rentFrequency || "YEARLY"] || 1) : 0;
+  const all = month === "ALL";
+  const inYear = (tenant.payments || []).filter((p) => lagosParts(p.datePaid).year === year);
+  const inScope = all ? inYear : inYear.filter((p) => lagosParts(p.datePaid).month === month);
+  const byStatus = { PAID: { count: 0, total: 0 }, PARTIAL: { count: 0, total: 0 }, OWING: { count: 0, total: 0 } };
+  for (const p of inScope) {
+    byStatus[p.status].count += 1;
+    byStatus[p.status].total += Number(p.amount);
+  }
+  const collected = byStatus.PAID.total + byStatus.PARTIAL.total;
+  const owing = byStatus.OWING.total;
+  const monthly = MONTH_NAMES.map((name, i) => ({
+    label: name.slice(0, 3),
+    total: inYear.filter((p) => p.status !== "OWING" && lagosParts(p.datePaid).month === i).reduce((s, p) => s + Number(p.amount), 0),
+  }));
+  return {
+    expected: all ? annual : annual / 12,
+    collected,
+    owing,
+    rate: collected + owing > 0 ? Math.round((collected / (collected + owing)) * 1000) / 10 : 0,
+    byStatus,
+    monthly,
+    payments: [...inScope].sort((a, b) => new Date(a.datePaid) - new Date(b.datePaid)),
+  };
+}
+
+function barChart(doc, y, series, highlight) {
+  const h = 166;
+  const top = y + 44;
+  const chartH = h - 70;
+  const max = Math.max(...series.map((s) => s.total), 1);
+  doc.save().roundedRect(PAGE.left, y, CONTENT_W, h, 10).fillAndStroke("#FFFFFF", C.border).restore();
+  label(doc, "Collections by month", PAGE.left + 14, y + 11, 300);
+  const slot = (CONTENT_W - 28) / series.length;
+  const barW = Math.min(24, slot - 10);
+  series.forEach((s, i) => {
+    const x = PAGE.left + 14 + i * slot + (slot - barW) / 2;
+    const bh = s.total > 0 ? Math.max((s.total / max) * chartH, 3) : 0;
+    doc.save().rect(x, top + chartH - 1, barW, 1).fill(C.border).restore();
+    if (bh) doc.save().roundedRect(x, top + chartH - bh, barW, bh, 3).fill(i === highlight ? C.gold : C.burgundy).restore();
+    doc.font(i === highlight ? "bold" : "body").fontSize(7.5).fillColor(C.muted).text(s.label, x - 6, top + chartH + 5, { width: barW + 12, align: "center", lineBreak: false });
+    if (s.total > 0) {
+      const short = s.total >= 1e6 ? `${(s.total / 1e6).toFixed(s.total % 1e6 ? 1 : 0)}M` : s.total >= 1e3 ? `${Math.round(s.total / 1e3)}k` : String(Math.round(s.total));
+      doc.font("semi").fontSize(6.8).fillColor(C.text).text(short, x - 8, top + chartH - bh - 10, { width: barW + 16, align: "center", lineBreak: false });
+    }
+  });
+  return y + h;
+}
+
+function renderFinancialReport({ tenant, landlord, year, month }) {
+  const all = month === "ALL";
+  const periodText = all ? `January – December ${year}` : `${MONTH_NAMES[month]} ${year}`;
+  const doc = newDoc(`Financial report – ${tenant.name} – ${periodText}`);
+  const out = toBuffer(doc);
+  const f = financialFigures(tenant, year, month);
+
+  let y = header(doc, { title: "REPORT", number: `Financial report · ${all ? year : `${MONTH_NAMES[month].slice(0, 3)} ${year}`}`, dateLabel: `Issued ${fmtDate(new Date())}`, landlord });
+  const rentLine = tenant.room ? [{ text: `Rent: ${money(tenant.room.rentAmount)} per ${frequencyLabel(tenant.room.rentFrequency)}`, muted: true }] : [];
+  y = twoPanels(doc, y, { title: "Tenant", lines: [...tenantLines(tenant), { text: `Report period: ${periodText}`, muted: true }] }, { title: "Property", lines: [...propertyLines(tenant), ...rentLine] }) + 16;
+
+  const tiles = [
+    ["Total expected", money(f.expected), C.text, false],
+    ["Total collected", money(f.collected), C.green, false],
+    ["Outstanding", money(f.owing), f.owing > 0 ? C.red : C.text, false],
+    ["Collection rate", `${f.rate}%`, "#FFFFFF", true],
+  ];
+  const tw = (CONTENT_W - 30) / 4;
+  tiles.forEach(([k, v, color, dark], i) => {
+    const x = PAGE.left + i * (tw + 10);
+    doc.save().roundedRect(x, y, tw, 50, 8).fillAndStroke(dark ? C.burgundy : C.cream, dark ? C.burgundy : C.border).restore();
+    doc.font("bold").fontSize(6.8).fillColor(dark ? C.goldSoft : C.goldDark).text(k.toUpperCase(), x + 10, y + 10, { width: tw - 20, characterSpacing: 0.6, lineBreak: false });
+    doc.font("semi").fontSize(10.5).fillColor(color).text(v, x + 10, y + 26, { width: tw - 20, lineBreak: false, ellipsis: true });
+  });
+  y += 50 + 16;
+
+  y = barChart(doc, y, f.monthly, all ? -1 : month) + 16;
+
+  doc.font("display").fontSize(12).fillColor(C.burgundy).text("Payment status", PAGE.left, y);
+  y += 20;
+  const statusRows = [
+    ["Paid in full", f.byStatus.PAID, C.green],
+    ["Part payments", f.byStatus.PARTIAL, C.amber],
+    ["Recorded as owing", f.byStatus.OWING, C.red],
+  ];
+  y = table(
+    doc,
+    y,
+    [
+      { title: "Status", width: 220 },
+      { title: "Number of records", width: 130, align: "right" },
+      { title: "Amount", width: CONTENT_W - 350, align: "right" },
+    ],
+    statusRows.map(([name, s, color]) => ({ cells: [name, String(s.count), money(s.total)], styles: { 0: { font: "semi", color } } })),
+    { onNewPage: () => continuationHeader(doc, { title: "Financial report", landlord }) }
+  );
+  y += 18;
+
+  if (y > PAGE.h - PAGE.footer - 120) {
+    doc.addPage();
+    y = continuationHeader(doc, { title: "Financial report", landlord });
+  }
+  doc.font("display").fontSize(12).fillColor(C.burgundy).text(`Payments in ${periodText}`, PAGE.left, y);
+  y += 20;
+  if (!f.payments.length) {
+    doc.save().roundedRect(PAGE.left, y, CONTENT_W, 36, 8).fill(C.cream).restore();
+    doc.font("body").fontSize(9.5).fillColor(C.muted).text("No payments were recorded in this period.", PAGE.left + 14, y + 12, { width: CONTENT_W - 28 });
+    y += 36;
+  } else {
+    const STATUS = { PAID: ["Paid", C.green], PARTIAL: ["Part-paid", C.amber], OWING: ["Owing", C.red] };
+    y = table(
+      doc,
+      y,
+      [
+        { title: "Date", width: 76 },
+        { title: "Receipt", width: 84 },
+        { title: "Method", width: 110 },
+        { title: "Period covered", width: 128 },
+        { title: "Amount", width: CONTENT_W - 398, align: "right" },
+      ],
+      [
+        ...f.payments.map((p) => ({
+          cells: [
+            fmtDate(p.datePaid),
+            receiptNo(p),
+            `${methodOf(p)} · ${STATUS[p.status][0]}`,
+            p.coverageStart ? `${fmtDate(p.coverageStart)} – ${fmtDate(p.coverageEnd)}` : "—",
+            money(p.amount),
+          ],
+          styles: { 4: { font: "semi", color: STATUS[p.status][1] } },
+        })),
+        { cells: ["", "", "", "Total collected", money(f.collected)], bold: true, fill: C.creamDeep, styles: { 4: { font: "bold", color: C.green } } },
+      ],
+      { onNewPage: () => continuationHeader(doc, { title: "Financial report", landlord }) }
+    );
+  }
+
+  footers(doc, landlord);
+  doc.end();
+  return out;
+}
+
+module.exports = { renderReceipt, renderInvoice, renderStatement, renderFinancialReport, buildLedger, fileSafe, receiptNo, MONTH_NAMES };

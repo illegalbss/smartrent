@@ -1,6 +1,6 @@
 const prisma = require("../config/prisma");
 const { computeTenantPaymentStatus } = require("../services/tenantPaymentStatus");
-const { renderReceipt, renderInvoice, renderStatement, fileSafe } = require("../services/documents");
+const { renderReceipt, renderInvoice, renderStatement, renderFinancialReport, fileSafe, MONTH_NAMES } = require("../services/documents");
 
 // Everything the documents need, from the database.
 const TENANT_INCLUDE = {
@@ -86,4 +86,29 @@ async function downloadInvoice(req, res, next) {
   }
 }
 
-module.exports = { downloadOwnStatement, downloadTenantStatement, downloadReceipt, downloadInvoice };
+// Staff: a tenant's financial report for a year (?year=2026) or one month (&month=0-11).
+async function downloadFinancialReport(req, res, next) {
+  try {
+    const thisYear = new Date().getFullYear();
+    const year = Number.parseInt(req.query.year, 10);
+    if (!Number.isInteger(year) || year < 2000 || year > thisYear + 1) {
+      return res.status(400).json({ success: false, error: "Choose a valid year." });
+    }
+    const rawMonth = req.query.month;
+    const month = rawMonth === undefined || rawMonth === "ALL" ? "ALL" : Number.parseInt(rawMonth, 10);
+    if (month !== "ALL" && !(month >= 0 && month <= 11)) {
+      return res.status(400).json({ success: false, error: "Choose a valid month." });
+    }
+    const tenant = await prisma.tenant.findFirst({ where: { id: req.params.tenantId, landlordId: req.landlordId }, include: TENANT_INCLUDE });
+    if (!tenant) return res.status(404).json({ success: false, error: "Tenant not found." });
+
+    const landlord = await landlordInfo(req.landlordId);
+    const buffer = await renderFinancialReport({ tenant, landlord, year, month });
+    const period = month === "ALL" ? String(year) : `${MONTH_NAMES[month]}_${year}`;
+    sendPdf(res, buffer, `${fileSafe(tenant.name)}_Financial_Report_${period}.pdf`);
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { downloadOwnStatement, downloadTenantStatement, downloadReceipt, downloadInvoice, downloadFinancialReport };
