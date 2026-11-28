@@ -29,6 +29,7 @@ const PRINT_KIND = {
   HISTORY_CSV: "Exported the history log to a spreadsheet (CSV)",
   RECEIPT_PDF: "Downloaded a receipt PDF",
   REPORT_PDF: "Downloaded a financial report PDF",
+  ACCOUNT_PDF: "Downloaded an account / register PDF",
   INCOME_CSV: "Exported monthly income to a spreadsheet (CSV)",
   ARREARS_CSV: "Exported the arrears list to a spreadsheet (CSV)",
   INVOICE_PDF: "Downloaded an invoice PDF",
@@ -187,6 +188,12 @@ const RULES = [
     before: ({ p }) => tenantInfo(p.tenantId),
     summary: ({ pre }) => `Generated (previewed) the financial report of ${pre?.name}`,
     entity: ({ p }) => p.tenantId,
+  }),
+
+  R("GET", "^/accounts/report$", {
+    action: "ACCOUNT_REPORT_GENERATED",
+    category: "downloads",
+    summary: ({ q }) => `Generated (previewed) the ${String(q.type || "general")} account report`,
   }),
 
   // Properties and rooms
@@ -394,7 +401,7 @@ function staffActivity(req, res, next) {
   res.on("finish", async () => {
     try {
       if (res.statusCode >= 400) return;
-      const ctx = { p, body: req.body || {}, res: resBody?.data, pre: req._activityBefore };
+      const ctx = { p, body: req.body || {}, q: req.query || {}, res: resBody?.data, pre: req._activityBefore };
       const auth = rule.actor ? rule.actor(ctx) : req.auth;
       if (!auth || (auth.role !== "landlord" && auth.role !== "secretary") || !auth.id) return;
       if (auth.name) nameCache.set(`${auth.role}:${auth.id}`, auth.name);

@@ -27,8 +27,15 @@ const C = {
   redBg: "#FBE6E6",
 };
 
+// Portrait by default; wide registers switch to landscape for one render
+// (drawing is synchronous, so renders never overlap).
 const PAGE = { w: 595.28, h: 841.89, left: 48, right: 48, footer: 58 };
-const CONTENT_W = PAGE.w - PAGE.left - PAGE.right;
+let CONTENT_W = PAGE.w - PAGE.left - PAGE.right;
+function useLayout(landscape) {
+  PAGE.w = landscape ? 841.89 : 595.28;
+  PAGE.h = landscape ? 595.28 : 841.89;
+  CONTENT_W = PAGE.w - PAGE.left - PAGE.right;
+}
 
 // Noto fonts include the Naira sign; fall back to built-ins (and "NGN")
 // if the font files are ever missing so documents still generate.
@@ -96,9 +103,11 @@ function fileSafe(name) {
 
 // ---------------------------------------------------------------------------
 // Drawing helpers
-function newDoc(title) {
+function newDoc(title, { landscape = false } = {}) {
+  useLayout(landscape);
   const doc = new PDFKit({
     size: "A4",
+    layout: landscape ? "landscape" : "portrait",
     margins: { top: 40, bottom: PAGE.footer + 14, left: PAGE.left, right: PAGE.right },
     bufferPages: true,
     info: { Title: title, Author: "RentaFlow", Creator: "RentaFlow" },
@@ -163,7 +172,7 @@ function continuationHeader(doc, { title, landlord }) {
   doc.rect(0, 46, PAGE.w, 2.5).fill(C.gold);
   logoMark(doc, PAGE.left, 11, 24);
   doc.font("semi").fontSize(10).fillColor("#FFFFFF").text(landlord.name, PAGE.left + 34, 17, { width: 260, ellipsis: true, lineBreak: false });
-  doc.font("display").fontSize(11).fillColor(C.gold).text(`${title} (continued)`, PAGE.w - PAGE.right - 230, 16, { width: 230, align: "right", lineBreak: false });
+  doc.font("display").fontSize(11).fillColor(C.gold).text(`${title} (continued)`, PAGE.w - PAGE.right - Math.max(230, CONTENT_W - 320), 16, { width: Math.max(230, CONTENT_W - 320), align: "right", lineBreak: false });
   doc.restore();
   doc.fillColor(C.text);
   return 68;
@@ -738,4 +747,233 @@ function renderFinancialReport({ tenant, landlord, year, month }) {
   return out;
 }
 
-module.exports = { renderReceipt, renderInvoice, renderStatement, renderFinancialReport, buildLedger, fileSafe, receiptNo, MONTH_NAMES };
+// ---------------------------------------------------------------------------
+// ACCOUNTS (A4 landscape): general account, property account, stores
+// account, and the owing / fully paid / part-payment registers. All from
+// services/accountsReport.js, so every total reconciles.
+const STATUS_TEXT = { PAID: ["Paid", "#1F6B3A"], PARTIAL: ["Part-paid", "#6B4E00"], OWING: ["Owing", "#8A1C1C"] };
+const ACCOUNT_DOCS = {
+  general: { title: "ACCOUNT", name: "General account – all properties" },
+  property: { title: "ACCOUNT", name: "Property account" },
+  stores: { title: "ACCOUNT", name: "Stores account" },
+  owing: { title: "REGISTER", name: "Owing tenants register", filter: (r) => r.status === "OWING" && r.balance > 0.005 },
+  paid: { title: "REGISTER", name: "Fully paid tenants register", filter: (r) => r.status === "PAID" && !r.former },
+  partial: { title: "REGISTER", name: "Part payment register", filter: (r) => r.status === "PARTIAL" },
+};
+
+function sectionTitle(doc, y, text, landlord, title) {
+  if (y > PAGE.h - PAGE.footer - 90) {
+    doc.addPage();
+    y = continuationHeader(doc, { title, landlord });
+  }
+  doc.font("display").fontSize(12).fillColor(C.burgundy).text(text, PAGE.left, y);
+  return y + 20;
+}
+
+function tiles(doc, y, items) {
+  const gap = 10;
+  const w = (CONTENT_W - gap * (items.length - 1)) / items.length;
+  items.forEach(([k, v, color, dark], i) => {
+    const x = PAGE.left + i * (w + gap);
+    doc.save().roundedRect(x, y, w, 50, 8).fillAndStroke(dark ? C.burgundy : C.cream, dark ? C.burgundy : C.border).restore();
+    doc.font("bold").fontSize(6.6).fillColor(dark ? C.goldSoft : C.goldDark).text(k.toUpperCase(), x + 9, y + 10, { width: w - 18, characterSpacing: 0.5, lineBreak: false, ellipsis: true });
+    doc.font("semi").fontSize(10).fillColor(dark ? "#FFFFFF" : color || C.text).text(v, x + 9, y + 26, { width: w - 18, lineBreak: false, ellipsis: true });
+  });
+  return y + 50;
+}
+
+function renderAccountsReport({ report, landlord, type, propertyName }) {
+  const def = ACCOUNT_DOCS[type] || ACCOUNT_DOCS.general;
+  const docName = type === "property" && propertyName ? `Property account – ${propertyName}` : def.name;
+  const doc = newDoc(docName, { landscape: true });
+  const out = toBuffer(doc);
+  const t = report.totals;
+  const periodText = `${fmtDate(report.period.from)} – ${fmtDate(report.period.to)}`;
+  const contTitle = def.title === "REGISTER" ? def.name : docName;
+  const onNewPage = () => continuationHeader(doc, { title: contTitle, landlord });
+  const isRegister = Boolean(def.filter);
+  const rows = isRegister ? report.rows.filter(def.filter) : report.rows;
+  const single = type === "property";
+
+  let y = header(doc, { title: def.title, number: docName, dateLabel: `Period ${periodText}`, landlord });
+
+  // Summary
+  if (single && report.properties[0]) {
+    const p = report.properties[0];
+    doc.save().roundedRect(PAGE.left, y, CONTENT_W, 40, 8).fillAndStroke(C.cream, C.border).restore();
+    label(doc, "Property", PAGE.left + 12, y + 9, 200);
+    doc.font("semi").fontSize(10.5).fillColor(C.text).text(`${p.name}  ·  ${p.address || ""}`, PAGE.left + 12, y + 21, { width: CONTENT_W - 24, lineBreak: false, ellipsis: true });
+    y += 40 + 12;
+  }
+  if (isRegister) {
+    const sum = (k) => rows.reduce((s, r) => s + r[k], 0);
+    y = tiles(doc, y, [
+      ["Tenants in register", String(rows.length)],
+      ["Previous outstanding", money(sum("previousOutstanding"))],
+      ["Rent charged in period", money(sum("charged"))],
+      ["Paid in period", money(sum("paid")), C.green],
+      ["Balance", money(sum("balance")), null, true],
+    ]);
+  } else {
+    y = tiles(doc, y, [
+      [single ? "Units (res / stores)" : "Properties", single ? `${t.totalUnits} (${t.residentialUnits} / ${t.stores})` : String(t.properties)],
+      ...(single ? [] : [["Units (res / stores)", `${t.totalUnits} (${t.residentialUnits} / ${t.stores})`]]),
+      ["Occupied / vacant", `${t.occupied} / ${t.vacant}`],
+      ["Expected rent / year", money(t.expectedAnnual)],
+      ["Previous outstanding", money(t.previousOutstanding)],
+      ["Rent charged", money(t.charged)],
+      ["Collected", money(t.received), C.green],
+      ["Outstanding", money(t.outstanding), null, true],
+    ]);
+    y += 10;
+    y = tiles(doc, y, [
+      ["Fully paid tenants", String(t.fullyPaid), C.green],
+      ["Part-paid tenants", String(t.partial), C.amber],
+      ["Tenants owing", String(t.owing), C.red],
+      ["Collection rate", `${t.collectionRate}%`],
+      ["Payments in period", String(t.paymentsCount)],
+    ]);
+  }
+  y += 16;
+
+  // Property breakdown (general / stores)
+  if (!single && !isRegister && report.properties.length) {
+    y = sectionTitle(doc, y, "Property breakdown", landlord, contTitle);
+    y = table(
+      doc,
+      y,
+      [
+        { title: "Property", width: 190 },
+        { title: "Units", width: 70, align: "right" },
+        { title: "Occupancy", width: 80, align: "right" },
+        { title: "Prev. o/s", width: 80, align: "right" },
+        { title: "Charged", width: 80, align: "right" },
+        { title: "Collected", width: 80, align: "right" },
+        { title: "Outstanding", width: 86, align: "right" },
+        { title: "Expected / yr", width: CONTENT_W - 666, align: "right" },
+      ],
+      [
+        ...report.properties.map((p) => ({
+          cells: [p.name, String(p.totalUnits), `${p.occupied}/${p.totalUnits} · ${p.occupancyRate}%`, money(p.previousOutstanding), money(p.charged), money(p.received), money(p.outstanding), money(p.expectedAnnual)],
+          styles: { 5: { color: C.green }, 6: { font: "semi", color: p.outstanding > 0 ? C.red : C.text } },
+        })),
+        {
+          cells: ["Total", String(t.totalUnits), `${t.occupied}/${t.totalUnits} · ${t.occupancyRate}%`, money(t.previousOutstanding), money(t.charged), money(t.received), money(t.outstanding), money(t.expectedAnnual)],
+          bold: true,
+          fill: C.creamDeep,
+        },
+      ],
+      { onNewPage, rowFont: 8.2 }
+    );
+    y += 16;
+  }
+
+  // Account register
+  y = sectionTitle(doc, y, isRegister ? `${def.name} (${rows.length})` : "Tenant account register", landlord, contTitle);
+  if (!rows.length) {
+    doc.save().roundedRect(PAGE.left, y, CONTENT_W, 34, 8).fill(C.cream).restore();
+    doc.font("body").fontSize(9.5).fillColor(C.muted).text("No tenants in this register for the period.", PAGE.left + 14, y + 11);
+    y += 34;
+  } else {
+    const sum = (k) => rows.reduce((s, r) => s + r[k], 0);
+    y = table(
+      doc,
+      y,
+      [
+        { title: "Tenant", width: 118 },
+        { title: single ? "Unit" : "Property · unit", width: 100 },
+        { title: "Rent", width: 66, align: "right" },
+        { title: "Prev. o/s", width: 66, align: "right" },
+        { title: "Charged", width: 66, align: "right" },
+        { title: "Total due", width: 66, align: "right" },
+        { title: "Paid", width: 66, align: "right" },
+        { title: "Balance", width: 70, align: "right" },
+        { title: "Status", width: 52 },
+        { title: "Next due", width: CONTENT_W - 670 },
+      ],
+      [
+        ...rows.map((r) => {
+          const [statusText, statusColor] = STATUS_TEXT[r.status];
+          return {
+            cells: [
+              `${r.tenantName}${r.businessName ? ` (${r.businessName})` : ""}${r.former ? " – left" : ""}`,
+              `${single ? "" : `${r.propertyName} · `}${r.roomNumber}${r.unitType === "COMMERCIAL" ? " (store)" : ""}`,
+              money(r.rent),
+              money(r.previousOutstanding),
+              money(r.charged),
+              money(r.totalDue),
+              money(r.paid),
+              r.balance < -0.005 ? `${money(-r.balance)} CR` : money(r.balance),
+              statusText,
+              r.nextDueDate ? fmtDate(r.nextDueDate) : "—",
+            ],
+            styles: { 6: { color: C.green }, 7: { font: "semi", color: r.balance > 0.005 ? C.red : C.text }, 8: { font: "semi", color: statusColor } },
+          };
+        }),
+        {
+          cells: ["Total", `${rows.length} account${rows.length === 1 ? "" : "s"}`, "", money(sum("previousOutstanding")), money(sum("charged")), money(sum("totalDue")), money(sum("paid")), money(sum("balance")), "", ""],
+          bold: true,
+          fill: C.creamDeep,
+        },
+      ],
+      { onNewPage, rowFont: 7.8 }
+    );
+  }
+  y += 16;
+
+  // Vacant units (property / stores)
+  if (!isRegister && report.vacant.length && type !== "general") {
+    y = sectionTitle(doc, y, `Vacant units (${report.vacant.length})`, landlord, contTitle);
+    y = table(
+      doc,
+      y,
+      [
+        { title: "Property", width: 260 },
+        { title: "Unit", width: 200 },
+        { title: "Type", width: 120 },
+        { title: "Rent", width: CONTENT_W - 580, align: "right" },
+      ],
+      report.vacant.map((v) => ({ cells: [v.propertyName, v.roomNumber, v.unitType === "COMMERCIAL" ? "Store" : "Residential", `${money(v.rent)} / ${frequencyLabel(v.rentFrequency)}`] })),
+      { onNewPage, rowFont: 8.2 }
+    );
+    y += 16;
+  }
+
+  // Payment history
+  if (!isRegister) {
+    const counted = report.payments.filter((p) => p.counted);
+    y = sectionTitle(doc, y, `Payments received in the period (${counted.length})`, landlord, contTitle);
+    if (!counted.length) {
+      doc.save().roundedRect(PAGE.left, y, CONTENT_W, 34, 8).fill(C.cream).restore();
+      doc.font("body").fontSize(9.5).fillColor(C.muted).text("No payments were received in this period.", PAGE.left + 14, y + 11);
+    } else {
+      table(
+        doc,
+        y,
+        [
+          { title: "Date", width: 70 },
+          { title: "Tenant", width: 150 },
+          { title: single ? "Unit" : "Property · unit", width: 140 },
+          { title: "Reference", width: 80 },
+          { title: "Method", width: 96 },
+          { title: "Recorded by", width: 130 },
+          { title: "Amount", width: CONTENT_W - 666, align: "right" },
+        ],
+        [
+          ...counted.map((p) => ({
+            cells: [fmtDate(p.date), p.tenantName, `${single ? "" : `${p.propertyName} · `}${p.roomNumber}`, p.reference, p.method, p.recordedBy, money(p.amount)],
+            styles: { 6: { font: "semi", color: C.green } },
+          })),
+          { cells: ["", "Total received", "", "", "", "", money(counted.reduce((s, p) => s + p.amount, 0))], bold: true, fill: C.creamDeep },
+        ],
+        { onNewPage, rowFont: 8 }
+      );
+    }
+  }
+
+  footers(doc, landlord);
+  doc.end();
+  return out;
+}
+
+module.exports = { renderReceipt, renderInvoice, renderStatement, renderFinancialReport, renderAccountsReport, ACCOUNT_DOCS, buildLedger, fileSafe, receiptNo, MONTH_NAMES };
