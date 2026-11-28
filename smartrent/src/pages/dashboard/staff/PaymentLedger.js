@@ -5,7 +5,6 @@ import DashboardShell from "../../../components/dashboard/DashboardShell";
 import { Badge, EmptyState, formatDate, formatNaira } from "../../../components/dashboard/UiKit";
 import { STAFF_NAV } from "../../../config/navigation";
 import { paymentsApi } from "../../../api/payments";
-import { logPrint } from "../../../utils/printReports";
 import { useDocumentPreview } from "../../../components/documents/DocumentPreview";
 
 const ring = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500";
@@ -41,17 +40,19 @@ const METHOD_BAR = { Transfer: "bg-brand-700", Cash: "bg-gold-500", POS: "bg-[#B
 const receiptNo = (p) => `#${p.id.slice(-8).toUpperCase()}`;
 const recordedBy = (p) => (p.source === "PAYSTACK" ? "Tenant (online)" : p.createdByRole === "SECRETARY" ? "Secretary" : p.createdByRole === "LANDLORD" ? "Landlord" : "—");
 
-function exportCsv(month, payments) {
-  const header = ["Date", "Receipt", "Tenant", "Room", "Method", "Amount", "Status", "Recorded by"];
-  const rows = payments.map((p) => [formatDate(p.datePaid), receiptNo(p), p.tenantName, p.room, methodOf(p), Number(p.amount), STATUS[p.status]?.label || p.status, recordedBy(p)]);
-  const csv = [header, ...rows].map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `RentaFlow-payments-${month}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
-  logPrint("PAYMENTS_CSV", `${month}, ${payments.length} payments`);
+// Opens the preview; the file is saved only after "Download CSV".
+function exportCsv(preview, month, payments) {
+  preview.open({
+    title: `Export payments — ${monthLabel(month)}`,
+    kind: "PAYMENTS_CSV",
+    load: async () => ({
+      filename: `RentaFlow_Payments_${month}.csv`,
+      table: {
+        headers: ["Date", "Receipt", "Tenant", "Room", "Method", "Amount", "Status", "Recorded by"],
+        rows: payments.map((p) => [formatDate(p.datePaid), receiptNo(p), p.tenantName, p.room, methodOf(p), Number(p.amount), STATUS[p.status]?.label || p.status, recordedBy(p)]),
+      },
+    }),
+  });
 }
 
 function MethodSplit({ payments }) {
@@ -126,7 +127,7 @@ export default function PaymentLedger() {
         </div>
         <div className="flex flex-wrap gap-2.5">
           <button
-            onClick={() => ledger && exportCsv(month, ledger.payments)}
+            onClick={() => ledger && exportCsv(preview, month, ledger.payments)}
             disabled={!ledger || ledger.payments.length === 0}
             className={`inline-flex min-h-[44px] items-center rounded-xl border-[1.5px] border-brand-700 bg-white px-5 font-bold text-brand-700 transition disabled:opacity-40 motion-safe:enabled:hover:-translate-y-0.5 ${ring}`}
           >

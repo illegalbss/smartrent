@@ -7,7 +7,7 @@ import { paymentsApi } from "../../../api/payments";
 import { tenantsApi } from "../../../api/tenants";
 import { api } from "../../../api/client";
 import { useAuth } from "../../../context/AuthContext";
-import { logPrint } from "../../../utils/printReports";
+import { useDocumentPreview } from "../../../components/documents/DocumentPreview";
 
 const ring = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500";
 
@@ -142,20 +142,23 @@ function loginEntry(log) {
   };
 }
 
-function exportCsv(rows) {
-  const header = ["When", "Who", "What happened", "Details"];
-  const lines = rows.map((r) => [new Date(r.at).toLocaleString("en-NG"), r.who, r.event.label, r.details]);
-  const csv = [header, ...lines].map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `RentaFlow-history-${new Date().toISOString().slice(0, 10)}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
-  logPrint("HISTORY_CSV", `${rows.length} entries`);
+// Opens the preview; the file is saved only after "Download CSV".
+function exportCsv(preview, rows) {
+  preview.open({
+    title: "Export history log",
+    kind: "HISTORY_CSV",
+    load: async () => ({
+      filename: `RentaFlow_History_${new Date().toISOString().slice(0, 10)}.csv`,
+      table: {
+        headers: ["When", "Who", "What happened", "Details"],
+        rows: rows.map((r) => [new Date(r.at).toLocaleString("en-NG"), r.who, r.event.label, r.details]),
+      },
+    }),
+  });
 }
 
 export default function History() {
+  const preview = useDocumentPreview();
   const { user } = useAuth();
   const isLandlord = user.role === "landlord";
   const [entries, setEntries] = useState(null);
@@ -222,7 +225,7 @@ export default function History() {
           </label>
         )}
         <button
-          onClick={() => exportCsv(visible)}
+          onClick={() => exportCsv(preview, visible)}
           disabled={!visible.length}
           className={`inline-flex min-h-[44px] items-center rounded-xl border-[1.5px] border-brand-700 bg-white px-5 font-bold text-brand-700 transition disabled:opacity-40 motion-safe:enabled:hover:-translate-y-0.5 ${ring}`}
         >

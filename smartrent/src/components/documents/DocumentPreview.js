@@ -69,6 +69,53 @@ function Pages({ blob, onRendered, onError }) {
   return <div ref={holder} className="flex flex-col gap-5" />;
 }
 
+// Spreadsheet (CSV) preview: the exact rows that will be in the file.
+function TablePreview({ headers, rows }) {
+  if (!rows.length) {
+    return <div className="mx-auto mt-10 max-w-sm rounded-2xl bg-white p-6 text-center text-sm font-medium text-site-muted">There are no rows to export.</div>;
+  }
+  return (
+    <div className="mx-auto w-full max-w-[1100px] overflow-x-auto rounded-xl border border-site-border bg-white shadow-[0_6px_24px_rgba(0,0,0,0.08)]">
+      <table className="w-full border-collapse text-left text-[13px]">
+        <thead>
+          <tr>
+            <th className="sticky top-0 bg-brand-700 px-3 py-2.5 text-xs font-semibold text-[#F3D9A0]">#</th>
+            {headers.map((h) => (
+              <th key={h} className="sticky top-0 whitespace-nowrap bg-brand-700 px-3 py-2.5 text-xs font-semibold text-white">
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={i} className="border-b border-[#F3ECDF] odd:bg-white even:bg-site-cream">
+              <td className="px-3 py-2 text-xs text-site-muted">{i + 1}</td>
+              {r.map((v, j) => {
+                const text = typeof v === "number" ? v.toLocaleString("en-NG") : String(v ?? "");
+                // Short values (amounts, dates, receipt numbers) stay on one line.
+                const wrap = text.length > 28 ? "min-w-[180px] max-w-[340px] [overflow-wrap:anywhere]" : "whitespace-nowrap";
+                return (
+                  <td key={j} className={`px-3 py-2 align-top text-site-text ${wrap} ${typeof v === "number" ? "text-right tabular-nums" : ""}`}>
+                    {text}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// CSV with a byte-order mark so Excel reads ₦ and accented names correctly.
+function toCsvBlob(headers, rows) {
+  const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const csv = [headers, ...rows].map((r) => r.map(esc).join(",")).join("\r\n");
+  return new Blob(["﻿", csv], { type: "text/csv;charset=utf-8" });
+}
+
 function PreviewModal({ request, onClose, onDownloaded }) {
   const [state, setState] = useState({ phase: "loading" }); // loading | ready | error
   const [file, setFile] = useState(null);
@@ -82,7 +129,13 @@ function PreviewModal({ request, onClose, onDownloaded }) {
     setPages(0);
     request
       .load()
-      .then((f) => setFile(f))
+      .then((f) => {
+        setFile(f);
+        if (f.table) {
+          setState({ phase: "ready" });
+          setTimeout(() => downloadRef.current?.focus(), 0);
+        }
+      })
       .catch((err) => setState({ phase: "error", message: err.message || "Couldn't prepare the document." }));
   }, [request]);
 
@@ -108,11 +161,15 @@ function PreviewModal({ request, onClose, onDownloaded }) {
   }, []);
   const onError = useCallback(() => setState({ phase: "error", message: "The document was made, but this device couldn't display the preview." }), []);
 
+  const isTable = Boolean(file?.table);
   const filename = file?.filename || request.filename || `${request.title}.pdf`;
+  const readyText = isTable
+    ? `${filename} · ${file.table.rows.length} row${file.table.rows.length === 1 ? "" : "s"} · opens in Excel or Google Sheets`
+    : `${filename} · A4 · ${pages} page${pages === 1 ? "" : "s"}`;
 
   function download() {
     if (!file) return;
-    saveBlob(file.blob, filename);
+    saveBlob(isTable ? toCsvBlob(file.table.headers, file.table.rows) : file.blob, filename);
     if (request.kind) logPrint(request.kind, filename);
     onDownloaded(filename);
   }
@@ -132,7 +189,7 @@ function PreviewModal({ request, onClose, onDownloaded }) {
               {request.title}
             </h2>
             <p className="m-0 truncate text-xs text-site-muted">
-              {state.phase === "ready" ? `${filename} · A4 · ${pages} page${pages === 1 ? "" : "s"}` : "Preview — nothing is downloaded until you confirm"}
+              {state.phase === "ready" ? readyText : "Preview — nothing is downloaded until you confirm"}
             </p>
           </div>
           <button
@@ -163,7 +220,7 @@ function PreviewModal({ request, onClose, onDownloaded }) {
                   Preparing your document…
                 </div>
               )}
-              {file && <Pages blob={file.blob} onRendered={onRendered} onError={onError} />}
+              {file && (isTable ? <TablePreview headers={file.table.headers} rows={file.table.rows} /> : <Pages blob={file.blob} onRendered={onRendered} onError={onError} />)}
             </>
           )}
         </div>
@@ -182,7 +239,7 @@ function PreviewModal({ request, onClose, onDownloaded }) {
             disabled={state.phase !== "ready"}
             className={`inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-brand-700 px-5 text-sm font-bold text-white shadow-[0_8px_20px_rgba(92,16,16,0.25)] transition hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-50 ${ring}`}
           >
-            <FaDownload size={13} aria-hidden="true" /> Download PDF
+            <FaDownload size={13} aria-hidden="true" /> {isTable ? "Download CSV" : "Download PDF"}
           </button>
         </div>
       </div>

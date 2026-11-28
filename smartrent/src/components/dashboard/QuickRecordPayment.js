@@ -5,6 +5,7 @@ import { tenantsApi } from "../../api/tenants";
 import { paymentsApi } from "../../api/payments";
 import { dashboardApi } from "../../api/dashboard";
 import { formatDate, formatNaira } from "./UiKit";
+import { useDocumentPreview } from "../documents/DocumentPreview";
 
 const ring = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500";
 const METHODS = ["Transfer", "Cash", "POS"];
@@ -23,20 +24,11 @@ function periodLabel(p) {
   return `Paid ${formatDate(p.datePaid)}`;
 }
 
-function downloadCsv(filename, header, rows) {
-  const csv = [header, ...rows].map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
 // Secretary/accountant home: record a payment in one place, see today's
 // payments, download the two reports they ask for most. Same confirm sheet
 // and success screen as the tenant page — nothing is saved until "Confirm and save".
 export default function QuickRecordPayment() {
+  const preview = useDocumentPreview();
   const [tenants, setTenants] = useState([]);
   const [ledger, setLedger] = useState(null);
   const [form, setForm] = useState({ tenantId: "", amount: "", datePaid: today(), method: "Transfer", status: "PAID", notes: "" });
@@ -104,27 +96,38 @@ export default function QuickRecordPayment() {
     });
   }
 
+  // Both open the preview; files are saved only after "Download CSV".
   function downloadMonthly() {
     const payments = ledger?.payments || [];
-    downloadCsv(
-      `RentaFlow-income-${ledger?.month || "this-month"}.csv`,
-      ["Date", "Receipt", "Tenant", "Room", "Amount", "Status"],
-      payments.map((p) => [formatDate(p.datePaid), `#${p.id.slice(-8).toUpperCase()}`, p.tenantName, p.room, Number(p.amount), p.status])
-    );
+    preview.open({
+      title: "Monthly income",
+      kind: "INCOME_CSV",
+      load: async () => ({
+        filename: `RentaFlow_Income_${ledger?.month || today()}.csv`,
+        table: {
+          headers: ["Date", "Receipt", "Tenant", "Room", "Amount", "Status"],
+          rows: payments.map((p) => [formatDate(p.datePaid), `#${p.id.slice(-8).toUpperCase()}`, p.tenantName, p.room, Number(p.amount), p.status]),
+        },
+      }),
+    });
   }
 
-  async function downloadArrears() {
+  function downloadArrears() {
     setReportError("");
-    try {
-      const { data } = await dashboardApi.get();
-      downloadCsv(
-        `RentaFlow-arrears-${today()}.csv`,
-        ["Tenant", "Room", "Last payment status", "Last payment date"],
-        data.finance.tenantsInArrears.map((t) => [t.name, t.room, t.lastPaymentStatus, t.lastPaymentDate ? formatDate(t.lastPaymentDate) : "None"])
-      );
-    } catch (err) {
-      setReportError(err.message);
-    }
+    preview.open({
+      title: "Arrears list",
+      kind: "ARREARS_CSV",
+      load: async () => {
+        const { data } = await dashboardApi.get();
+        return {
+          filename: `RentaFlow_Arrears_${today()}.csv`,
+          table: {
+            headers: ["Tenant", "Room", "Last payment status", "Last payment date"],
+            rows: data.finance.tenantsInArrears.map((t) => [t.name, t.room, t.lastPaymentStatus, t.lastPaymentDate ? formatDate(t.lastPaymentDate) : "None"]),
+          },
+        };
+      },
+    });
   }
 
   const label = "text-sm font-semibold";

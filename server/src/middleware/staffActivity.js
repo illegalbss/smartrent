@@ -29,6 +29,8 @@ const PRINT_KIND = {
   HISTORY_CSV: "Exported the history log to a spreadsheet (CSV)",
   RECEIPT_PDF: "Downloaded a receipt PDF",
   REPORT_PDF: "Downloaded a financial report PDF",
+  INCOME_CSV: "Exported monthly income to a spreadsheet (CSV)",
+  ARREARS_CSV: "Exported the arrears list to a spreadsheet (CSV)",
   INVOICE_PDF: "Downloaded an invoice PDF",
   STATEMENT_PDF: "Downloaded a statement PDF",
 };
