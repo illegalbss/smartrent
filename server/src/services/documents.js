@@ -48,7 +48,7 @@ function haveFonts() {
 
 // ---------------------------------------------------------------------------
 // Formatting
-const fmtDate = (d) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—");
+const fmtDate = (d) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Lagos" }) : "—");
 const money = (n) => {
   const v = Number(n || 0).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return haveFonts() ? `₦${v}` : `NGN ${v}`;
@@ -392,7 +392,7 @@ function totals(doc, y, rows) {
 
 function footers(doc, landlord) {
   const range = doc.bufferedPageRange();
-  const generated = new Date().toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const generated = new Date().toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" });
   for (let i = range.start; i < range.start + range.count; i++) {
     doc.switchToPage(i);
     // Writing inside the bottom margin would otherwise start a new page.
