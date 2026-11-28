@@ -24,3 +24,6 @@ yarn-error.log*
 
 .vercel
 .env*
+
+# copied from pdfjs-dist at build time
+/public/pdf.worker-*.min.js

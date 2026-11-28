@@ -17,7 +17,9 @@ let pdfjsPromise = null;
 function loadPdfjs() {
   if (!pdfjsPromise) {
     pdfjsPromise = import("pdfjs-dist/legacy/build/pdf").then((pdfjs) => {
-      pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.min.js", import.meta.url).toString();
+      // Served as-is from /public (copied by the prestart/prebuild scripts):
+      // bundling the worker lets the build rewrite it into code that can't run.
+      pdfjs.GlobalWorkerOptions.workerSrc = `${process.env.PUBLIC_URL || ""}/pdf.worker-${pdfjs.version}.min.js`;
       return pdfjs;
     });
   }
