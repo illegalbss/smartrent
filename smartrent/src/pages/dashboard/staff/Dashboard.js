@@ -21,6 +21,7 @@ import {
   FaEdit,
   FaTrash,
   FaEye,
+  FaCheck,
 } from "react-icons/fa";
 import DashboardShell from "../../../components/dashboard/DashboardShell";
 import { Badge, EmptyState, formatNaira, formatNairaCompact } from "../../../components/dashboard/UiKit";
@@ -397,40 +398,89 @@ function activityItems(auditLogs, staffActivity) {
   return [...payments, ...others].sort((x, y) => new Date(y.at) - new Date(x.at));
 }
 
+// Works like notifications: tick an entry (or "Mark all as read") and it
+// leaves the Overview, so the box shrinks; everything stays on the History
+// log. Read marks are saved to the account (same store as the bell).
+const ACTIVITY_SHOWN = 4;
+const readKey = (item) => `ra-${item.id}`;
+
 function RecentActivity({ logs }) {
+  const [readIds, setReadIds] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .get("/notifications/read")
+      .then((res) => !cancelled && setReadIds(new Set(Array.isArray(res?.data?.ids) ? res.data.ids : [])))
+      .catch(() => !cancelled && setReadIds(new Set()));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  function markRead(items) {
+    const keys = items.map(readKey);
+    setReadIds((prev) => new Set([...(prev || []), ...keys]));
+    api.put("/notifications/read", { ids: keys }).catch(() => {});
+  }
+
+  const unread = logs && readIds ? logs.filter((item) => !readIds.has(readKey(item))) : null;
+  const shown = unread ? unread.slice(0, ACTIVITY_SHOWN) : [];
+
   return (
     <div className={panel}>
       <div className="flex items-center justify-between gap-3">
         <h2 className={panelTitle}>
           <FaBolt className="text-gold-600" aria-hidden="true" /> Recent Activity
+          {unread && unread.length > 0 && (
+            <span className="ml-1 rounded-full bg-gold-500 px-2 py-0.5 text-xs font-bold text-site-text" aria-label={`${unread.length} unread`}>
+              {unread.length > 99 ? "99+" : unread.length}
+            </span>
+          )}
         </h2>
         <Link to="/dashboard/staff/history" className={`text-sm ${textLink}`}>
           View all <FaArrowRight size={11} aria-hidden="true" />
         </Link>
       </div>
-      {logs === null ? (
+      {unread === null ? (
         <p className="m-0 mt-3 text-sm text-site-muted">Loading…</p>
-      ) : logs.length === 0 ? (
-        <p className="m-0 mt-3 text-sm text-site-muted">No activity yet.</p>
+      ) : unread.length === 0 ? (
+        <p className="m-0 mt-2 flex items-center gap-2 text-sm text-site-muted">
+          <FaCheckCircle className="text-[#1F6B3A]" aria-hidden="true" /> You're all caught up.
+        </p>
       ) : (
-        <ul className="m-0 mt-2 list-none p-0">
-          {/* Kept compact: one line each; the full text is in the tooltip
-              and on the History log ("View all"). */}
-          {logs.slice(0, 4).map((item) => {
-            const Icon = item.icon;
-            return (
-              <li key={item.id} className="flex items-center gap-2.5 border-t border-[#F3ECDF] py-2 first:border-t-0" title={`${item.title} — ${item.by}`}>
-                <Icon size={15} className={`shrink-0 ${item.cls}`} aria-hidden="true" />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-[13px] font-semibold">{item.title}</div>
-                  <div className="truncate text-[11px] text-site-muted">
-                    {timeAgo(item.at)} · {item.by}
+        <>
+          <ul className="m-0 mt-2 list-none p-0">
+            {shown.map((item) => {
+              const Icon = item.icon;
+              return (
+                <li key={item.id} className="flex items-center gap-2.5 border-t border-[#F3ECDF] py-2 first:border-t-0" title={`${item.title} — ${item.by}`}>
+                  <Icon size={15} className={`shrink-0 ${item.cls}`} aria-hidden="true" />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[13px] font-semibold">{item.title}</div>
+                    <div className="truncate text-[11px] text-site-muted">
+                      {timeAgo(item.at)} · {item.by}
+                    </div>
                   </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                  <button
+                    onClick={() => markRead([item])}
+                    aria-label={`Mark as read: ${item.title}`}
+                    title="Mark as read"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-site-muted transition hover:bg-[#E3F2E7] hover:text-[#1F6B3A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
+                  >
+                    <FaCheck size={11} aria-hidden="true" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="mt-1.5 flex items-center justify-between gap-2 text-xs">
+            <span className="text-site-muted">{unread.length > ACTIVITY_SHOWN ? `+${unread.length - ACTIVITY_SHOWN} more unread` : ""}</span>
+            <button onClick={() => markRead(unread)} className={`font-semibold ${textLink}`}>
+              Mark all as read
+            </button>
+          </div>
+        </>
       )}
     </div>
   );

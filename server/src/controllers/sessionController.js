@@ -22,7 +22,7 @@ async function logoutEverywhere(req, res, next) {
   }
 }
 
-const MAX_READ_IDS = 400;
+const MAX_READ_IDS = 800;
 
 async function getReadNotifications(req, res, next) {
   try {
@@ -38,7 +38,13 @@ async function getReadNotifications(req, res, next) {
 async function saveReadNotifications(req, res, next) {
   try {
     const raw = Array.isArray(req.body?.ids) ? req.body.ids : [];
-    const ids = [...new Set(raw.filter((x) => typeof x === "string" && x.length <= 80))].slice(-MAX_READ_IDS);
+    const incoming = raw.filter((x) => typeof x === "string" && x.length <= 80);
+    // Read marks are only ever added, so merge with what's stored: the bell
+    // and the Overview's Recent Activity both save here without overwriting
+    // each other.
+    const current = await prisma.notificationRead.findUnique({ where: { role_userId: { role: req.auth.role, userId: req.auth.id } } });
+    const stored = Array.isArray(current?.readIds) ? current.readIds : [];
+    const ids = [...new Set([...stored, ...incoming])].slice(-MAX_READ_IDS);
     await prisma.notificationRead.upsert({
       where: { role_userId: { role: req.auth.role, userId: req.auth.id } },
       create: { role: req.auth.role, userId: req.auth.id, readIds: ids },
