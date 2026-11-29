@@ -1,0 +1,13 @@
+{
+  "name": "rentaflow-cloudflare",
+  "private": true,
+  "description": "Cloudflare Workers deployment of RentaFlow (website + API in one Worker). Only on the cloudflare branch.",
+  "scripts": {
+    "cf:build": "node scripts/cf-build.js",
+    "cf:dev": "wrangler dev",
+    "cf:deploy": "npm run cf:build && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.40.0"
+  }
+}

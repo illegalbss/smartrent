@@ -1,0 +1,32 @@
+// Cloudflare Workers config for RentaFlow (cloudflare branch only).
+// One Worker serves the built website and runs the Express API under /api.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rentaflow",
+  "main": "server/worker.js",
+  "compatibility_date": "2025-09-15",
+  // Node.js APIs (crypto, buffer, http server, process.env) for Express & co.
+  "compatibility_flags": ["nodejs_compat"],
+
+  // The React build. Anything that isn't /api/* is a website file; unknown
+  // paths fall back to index.html so the app's own routes work.
+  "assets": {
+    "directory": "./smartrent/build",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+
+  // Plain settings (not secret). Secrets — database, JWT, Paystack, Brevo,
+  // Cloudinary — are added with `npx wrangler secret put NAME`, never here.
+  "vars": {
+    "PAYMENTS_ENABLED": "false",
+    "PAYSTACK_ALLOW_LIVE": "false"
+  },
+
+  // Small Workers-only replacements for Node-specific packages (see cloudflare/shims).
+  "alias": {
+    "iconv-lite": "./cloudflare/shims/iconv-lite.js"
+  },
+
+  "observability": { "enabled": true }
+}
