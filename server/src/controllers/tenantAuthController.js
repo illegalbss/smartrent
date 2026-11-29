@@ -3,6 +3,7 @@ const { validationResult } = require("express-validator");
 const prisma = require("../config/prisma");
 const { signToken } = require("../utils/jwt");
 const { tenantAccountStatus } = require("../services/accounts");
+const { onlinePaymentsReady } = require("../services/paymentsSwitch");
 const { normalizePhone, looksLikeEmail } = require("../utils/phone");
 
 function sanitize(tenant) {
@@ -101,8 +102,8 @@ async function getProfile(req, res, next) {
       where: { id: tenant.landlordId },
       select: { automaticPaymentsEnabled: true, paystackSubaccountCode: true },
     });
-    const paystackConfigured = /^sk_(test|live)_/.test(process.env.PAYSTACK_SECRET_KEY || "") && !/replace/i.test(process.env.PAYSTACK_SECRET_KEY);
-    const onlinePaymentsAvailable = Boolean(landlord?.automaticPaymentsEnabled && landlord?.paystackSubaccountCode && paystackConfigured);
+    // Off unless PAYMENTS_ENABLED=true with valid Paystack keys (see services/paymentsSwitch.js).
+    const onlinePaymentsAvailable = Boolean(landlord?.automaticPaymentsEnabled && landlord?.paystackSubaccountCode && onlinePaymentsReady());
 
     const { payments, ...tenantFields } = tenant;
     res.json({ success: true, data: { ...sanitize(tenantFields), paymentStatus, onlinePaymentsAvailable } });

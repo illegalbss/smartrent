@@ -121,12 +121,15 @@ async function initializePayment(req, res, next) {
 // Shared by the client-triggered verify call and the server-side webhook —
 // idempotent (a reference already recorded is a no-op) so whichever path
 // reaches it first wins and the other becomes harmless.
-async function finalizePayment(reference) {
-  const existing = await prisma.payment.findUnique({ where: { paystackReference: reference } });
-  if (existing) return { ok: true, payment: existing };
-
+// `forTenantId` (browser path): a tenant may only confirm their own payment.
+async function finalizePayment(reference, { forTenantId } = {}) {
   const txnRecord = await prisma.paystackTransaction.findUnique({ where: { reference } });
   if (!txnRecord) return { ok: false, status: 404, error: "Unknown transaction reference." };
+  if (forTenantId && txnRecord.tenantId !== forTenantId) return { ok: false, status: 404, error: "Unknown transaction reference." };
+
+  // Already recorded (by the webhook or an earlier confirm): never record twice.
+  const existing = await prisma.payment.findUnique({ where: { paystackReference: reference } });
+  if (existing) return { ok: true, payment: existing };
 
   let paystackRes;
   try {
@@ -147,16 +150,29 @@ async function finalizePayment(reference) {
     return { ok: false, status: 402, error: `Payment was not successful (status: ${txn.status}).` };
   }
 
+  // Trust nothing from the browser or the webhook body: the transaction
+  // Paystack reports must be exactly the one this server created — same
+  // reference, Naira, and the exact amount we asked for (in kobo).
+  const expectedKobo = Math.round(Number(txnRecord.amount) * 100);
+  if (txn.reference !== reference || String(txn.currency || "").toUpperCase() !== "NGN" || Number(txn.amount) !== expectedKobo) {
+    console.error(
+      `Paystack payment NOT recorded — mismatch for ${reference}: got ${txn.currency} ${txn.amount} (ref ${txn.reference}), expected NGN ${expectedKobo}.`
+    );
+    return { ok: false, status: 409, error: "This payment doesn't match the amount requested, so it wasn't recorded. Please contact your landlord." };
+  }
+
   const tenant = await prisma.tenant.findUnique({
     where: { id: txnRecord.tenantId },
     include: { room: { select: { rentFrequency: true } } },
   });
   if (!tenant) return { ok: false, status: 404, error: "Tenant not found." };
 
-  const amount = txn.amount / 100;
+  const amount = expectedKobo / 100;
   const datePaid = txn.paid_at ? new Date(txn.paid_at) : new Date();
   const coverage = resolveCoverage({ datePaid, rentFrequency: tenant.room?.rentFrequency });
-  const payment = await prisma.payment.create({
+  let payment;
+  try {
+    payment = await prisma.payment.create({
     data: {
       landlordId: txnRecord.landlordId,
       tenantId: txnRecord.tenantId,
@@ -174,6 +190,15 @@ async function finalizePayment(reference) {
       createdByRole: "TENANT",
     },
   });
+  } catch (err) {
+    // Webhook and browser confirm arriving at the same instant: the unique
+    // paystackReference stops the second insert — return the first one.
+    if (err.code === "P2002") {
+      const first = await prisma.payment.findUnique({ where: { paystackReference: reference } });
+      if (first) return { ok: true, payment: first };
+    }
+    throw err;
+  }
 
   await prisma.paymentAuditLog.create({
     data: {
@@ -217,7 +242,7 @@ async function verifyPayment(req, res, next) {
     const { reference } = req.body;
     if (!reference) return res.status(400).json({ success: false, error: "A transaction reference is required." });
 
-    const result = await finalizePayment(reference);
+    const result = await finalizePayment(reference, { forTenantId: req.auth.id });
     if (!result.ok) return res.status(result.status).json({ success: false, error: result.error });
     res.status(201).json({ success: true, data: result.payment });
   } catch (err) {
@@ -276,8 +301,11 @@ async function handleWebhook(req, res) {
       return res.sendStatus(401);
     }
 
-    const hash = crypto.createHmac("sha512", process.env.PAYSTACK_SECRET_KEY).update(req.rawBody).digest("hex");
-    if (hash !== signature) {
+    // Paystack signs the exact request bytes with our secret key (HMAC-SHA512).
+    // Constant-time comparison so the check can't be probed by timing.
+    const expected = Buffer.from(crypto.createHmac("sha512", process.env.PAYSTACK_SECRET_KEY).update(req.rawBody).digest("hex"), "utf8");
+    const given = Buffer.from(String(signature), "utf8");
+    if (expected.length !== given.length || !crypto.timingSafeEqual(expected, given)) {
       return res.sendStatus(401);
     }
 
