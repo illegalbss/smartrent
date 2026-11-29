@@ -48,14 +48,14 @@ function Badge({ tone, children }) {
   return <span className={`inline-flex items-center whitespace-nowrap rounded-xl px-2.5 py-1 text-xs font-semibold ${tone}`}>{children}</span>;
 }
 
-function StatCard({ label, value, icon: Icon }) {
+function StatCard({ label, value, icon: Icon, title }) {
   return (
-    <div className="rounded-[18px] border border-[#EFE6D6] bg-white p-5">
+    <div className="min-w-0 rounded-[18px] border border-[#EFE6D6] bg-white p-5" title={title}>
       <div className="flex items-center justify-between">
         <p className="m-0 text-[13px] text-site-muted">{label}</p>
         {Icon && <Icon size={13} className="text-gold-600" aria-hidden="true" />}
       </div>
-      <p className="m-0 mt-1 font-display text-[26px] font-bold text-site-text">{value}</p>
+      <p className="m-0 mt-1 break-words font-display text-[clamp(22px,6vw,26px)] font-bold text-site-text">{value}</p>
     </div>
   );
 }
@@ -311,13 +311,13 @@ function PropertiesDetailSection({ landlords }) {
 
   return (
     <div>
-      <div className="mb-4 flex items-center justify-between">
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-sm font-bold text-ink-900">Landlords &amp; Their Properties</h2>
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search landlord or property…"
-          className="w-64 rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand-700"
+          className="w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand-700 sm:w-64"
         />
       </div>
 
@@ -328,24 +328,25 @@ function PropertiesDetailSection({ landlords }) {
             <div key={l.id} className="overflow-hidden rounded-[18px] border border-[#EFE6D6] bg-white">
               <button
                 onClick={() => setExpanded((e) => ({ ...e, [l.id]: !e[l.id] }))}
-                className="flex w-full items-center justify-between gap-3 p-4 text-left"
+                className="flex w-full flex-col gap-2.5 p-4 text-left sm:flex-row sm:items-center sm:justify-between sm:gap-3"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 items-center gap-3">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F6E7BC] text-sm font-bold text-brand-700">
                     {l.name.slice(0, 2).toUpperCase()}
                   </span>
-                  <div>
+                  <div className="min-w-0">
                     <div className="text-sm font-bold text-ink-900">{l.name}</div>
-                    <div className="text-xs text-ink-400">
+                    <div className="break-words text-xs text-ink-400 [overflow-wrap:anywhere]">
                       {l.email} · {l.accountType || "—"} · {l.plan?.name || "No plan"}
                     </div>
                   </div>
                 </div>
-                <div className="flex items-center gap-4 text-xs text-ink-500">
+                {/* On phones the figures sit on their own line under the name. */}
+                <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 pl-[52px] text-xs text-ink-500 sm:w-auto sm:shrink-0 sm:pl-0">
                   <span>Properties: <b className="text-ink-800">{l.totalProperties}</b></span>
                   <span>Rooms: <b className="text-ink-800">{l.totalRooms}</b></span>
                   <span>Stores: <b className="text-ink-800">{l.totalStores}</b></span>
-                  {isOpen ? <FaChevronDown size={11} /> : <FaChevronRight size={11} />}
+                  <span className="ml-auto sm:ml-0">{isOpen ? <FaChevronDown size={11} /> : <FaChevronRight size={11} />}</span>
                 </div>
               </button>
 
@@ -397,7 +398,7 @@ function LandlordsSection({ landlords, plans, onCreate, onEdit, onToggleActive, 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Landlords signed up" value={landlords.length} icon={FaBuilding} />
         <StatCard label="Active subscriptions" value={activeCount} icon={FaCheckCircle} />
-        <StatCard label="Annual license revenue" value={formatNaira(annualRevenue)} icon={FaMoneyBillWave} />
+        <StatCard label="Annual license revenue" value={formatNairaCompact(annualRevenue)} title={formatNaira(annualRevenue)} icon={FaMoneyBillWave} />
         <StatCard label="Total rooms managed" value={totalRooms} icon={FaFileInvoiceDollar} />
       </div>
 
