@@ -1,5 +1,7 @@
 const prisma = require("../config/prisma");
 const { paystackRequest } = require("../services/paystackClient");
+const { onlinePaymentsAddonPricing } = require("../services/addonPricing");
+const { onlinePaymentsReady } = require("../services/paymentsSwitch");
 
 async function getPayoutStatus(req, res, next) {
   try {
@@ -13,9 +15,12 @@ async function getPayoutStatus(req, res, next) {
         payoutRcNumber: true,
         paystackSubaccountCode: true,
         payoutVerified: true,
+        automaticPaymentsEnabled: true,
       },
     });
-    res.json({ success: true, data: landlord });
+    // Add-on price and whether online payments are switched on at all
+    // (PAYMENTS_ENABLED) — the add-on card is only shown when they are.
+    res.json({ success: true, data: { ...landlord, addon: onlinePaymentsAddonPricing(), onlinePaymentsLive: onlinePaymentsReady() } });
   } catch (err) {
     next(err);
   }

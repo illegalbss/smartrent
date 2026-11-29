@@ -94,7 +94,9 @@ async function initializePayment(req, res, next) {
     // Subaccount is created with percentage_charge: 0 — RentaFlow takes no
     // cut of rent payments. Revenue comes from the flat annual license fee
     // (and, once requested, the separate Automatic Payments add-on) instead.
-    const splitParams = { subaccount: landlord.paystackSubaccountCode };
+    // bearer "subaccount": the landlord bears Paystack's fee, so the tenant
+    // pays exactly their rent.
+    const splitParams = { subaccount: landlord.paystackSubaccountCode, bearer: "subaccount" };
 
     let planCode;
     if (req.body?.enableRecurring) {

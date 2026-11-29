@@ -19,6 +19,7 @@ import {
 } from "react-icons/fa";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import { superAdminApi } from "../../api/superAdmin";
+import { api } from "../../api/client";
 import { formatDate, formatNaira, formatNairaCompact } from "../../components/dashboard/UiKit";
 import Modal from "../../components/Modal";
 import ConfirmDialog from "../../components/ConfirmDialog";
@@ -46,6 +47,21 @@ const STATUS_LABEL = { ACTIVE: "Active", TRIAL: "Trial", EXPIRED: "Expired", CAN
 
 function Badge({ tone, children }) {
   return <span className={`inline-flex items-center whitespace-nowrap rounded-xl px-2.5 py-1 text-xs font-semibold ${tone}`}>{children}</span>;
+}
+
+// Current add-on price (server setting), shown beside the add-on switch.
+function AddonPriceNote() {
+  const [price, setPrice] = useState(null);
+  useEffect(() => {
+    api.get("/addons/pricing").then((res) => setPrice(res.data.onlinePayments)).catch(() => {});
+  }, []);
+  if (!price) return null;
+  return (
+    <span className="mt-1 block font-semibold text-brand-700">
+      Price: ₦{price.monthly.toLocaleString("en-NG")}/month or ₦{price.yearly.toLocaleString("en-NG")}/year. Paystack's fee on rent comes out of the landlord's
+      payouts.
+    </span>
+  );
 }
 
 function StatCard({ label, value, icon: Icon, title }) {
@@ -258,6 +274,7 @@ function LandlordForm({ initial, plans, onSubmit, onCancel, submitting, error })
               <span className="block font-semibold text-ink-800">Automatic Payments add-on</span>
               Lets this landlord's tenants/shop owners pay rent online through Paystack. Enable only once they've
               requested and paid for the add-on.
+              <AddonPriceNote />
             </span>
           </label>
         </>

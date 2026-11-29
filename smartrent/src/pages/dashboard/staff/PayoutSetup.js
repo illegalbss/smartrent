@@ -80,6 +80,24 @@ export default function PayoutSetup() {
     <DashboardShell navItems={STAFF_NAV} title="Payout Setup" subtitle="How you get paid for rent collected online through RentaFlow">
       {error && <div className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-600">{error}</div>}
 
+      {/* Online Payments add-on — only shown once online payments are switched on. */}
+      {status?.onlinePaymentsLive && status.addon && (
+        <div className="mb-5 rounded-xl border border-[#E8DFCF] bg-[#FBF7F0] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-sm font-bold text-ink-900">Online Payments add-on</div>
+            {status.automaticPaymentsEnabled ? <Badge tone="green">Active</Badge> : <Badge tone="amber">Not active</Badge>}
+          </div>
+          <p className="mt-1.5 text-sm text-ink-600">
+            Let tenants pay rent online by card, transfer or USSD:{" "}
+            <b>₦{Number(status.addon.monthly).toLocaleString("en-NG")}/month</b> or <b>₦{Number(status.addon.yearly).toLocaleString("en-NG")}/year</b>.
+          </p>
+          <p className="mt-1 text-xs text-ink-500">{status.addon.feeNote}</p>
+          {!status.automaticPaymentsEnabled && (
+            <p className="mt-2 text-xs font-medium text-ink-600">To turn it on, contact RentaFlow. Manual payment recording keeps working either way.</p>
+          )}
+        </div>
+      )}
+
       {status && (
         <div className="mb-5 flex items-center gap-3 rounded-xl border border-ink-100 bg-white p-5 shadow-card">
           <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${status.payoutVerified ? "bg-green-50 text-green-600" : "bg-amber-50 text-amber-600"}`}>

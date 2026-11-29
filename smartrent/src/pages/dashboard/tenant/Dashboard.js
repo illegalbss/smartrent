@@ -131,6 +131,7 @@ export default function TenantDashboard() {
         reference: data.reference,
         channels,
         subaccount: data.subaccount,
+        bearer: data.bearer,
         plan: data.plan,
         onSuccess: async (reference) => {
           try {

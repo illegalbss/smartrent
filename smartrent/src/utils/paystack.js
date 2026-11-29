@@ -23,7 +23,7 @@ function loadPaystackScript() {
 // `subaccount` routes the payment straight to the landlord's own Paystack
 // subaccount (0% platform cut — see server/src/controllers/payoutController.js).
 // `plan` opts the tenant into recurring billing matching their room's rent frequency.
-export async function payWithPaystack({ publicKey, email, amount, reference, channels, subaccount, plan, onSuccess, onClose }) {
+export async function payWithPaystack({ publicKey, email, amount, reference, channels, subaccount, bearer, plan, onSuccess, onClose }) {
   await loadPaystackScript();
 
   const handler = window.PaystackPop.setup({
@@ -34,6 +34,8 @@ export async function payWithPaystack({ publicKey, email, amount, reference, cha
     currency: "NGN",
     ...(channels && { channels }),
     ...(subaccount && { subaccount }),
+    // "subaccount": the landlord bears Paystack's fee, so the tenant pays exactly the rent.
+    ...(subaccount && bearer && { bearer }),
     ...(plan && { plan }),
     callback: (response) => onSuccess(response.reference),
     onClose,
