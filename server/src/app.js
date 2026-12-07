@@ -8,6 +8,8 @@ const { apiLimiter } = require("./middleware/rateLimit");
 const { notFound, errorHandler } = require("./middleware/errorHandler");
 
 const app = express();
+// Cloudflare Workers: a database client per request (no-op elsewhere).
+app.use(require("./config/prisma").requestScope);
 
 // Vercel (and most PaaS) sit behind exactly one proxy. Trust only that one
 // hop: trusting every X-Forwarded-For entry (`true`) lets a client make up
@@ -38,7 +40,9 @@ app.use(
 // the Paystack webhook's HMAC signature, which must be computed over the
 // exact bytes Paystack sent, not a re-serialized copy.
 app.use(express.json({ verify: (req, res, buf) => { req.rawBody = buf; } }));
-app.use(morgan("dev"));
+// Request logs: morgan builds its formatter with new Function(), which
+// Workers forbid; Cloudflare logs every request itself, so skip it there.
+if (process.env.RUNTIME !== "cloudflare") app.use(morgan("dev"));
 
 app.use("/api/v1", apiLimiter, staffActivity, routes);
 

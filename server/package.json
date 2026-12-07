@@ -14,7 +14,8 @@
     "prisma:studio": "prisma studio"
   },
   "dependencies": {
-    "@prisma/client": "^5.19.1",
+    "@prisma/adapter-pg": "^6.19.3",
+    "@prisma/client": "^6.19.3",
     "@supabase/supabase-js": "^2.110.2",
     "bcryptjs": "^2.4.3",
     "cloudinary": "^2.10.0",
@@ -28,9 +29,10 @@
     "morgan": "^1.10.0",
     "multer": "^2.2.0",
     "nodemailer": "^10.0.15",
-    "pdfkit": "^0.19.1"
+    "pdfkit": "^0.19.1",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
-    "prisma": "^5.19.1"
+    "prisma": "^6.19.3"
   }
 }

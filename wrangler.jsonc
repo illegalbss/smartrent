@@ -19,14 +19,37 @@
   // Plain settings (not secret). Secrets — database, JWT, Paystack, Brevo,
   // Cloudinary — are added with `npx wrangler secret put NAME`, never here.
   "vars": {
+    "RUNTIME": "cloudflare",
     "PAYMENTS_ENABLED": "false",
     "PAYSTACK_ALLOW_LIVE": "false"
   },
 
   // Small Workers-only replacements for Node-specific packages (see cloudflare/shims).
   "alias": {
-    "iconv-lite": "./cloudflare/shims/iconv-lite.js"
+    "iconv-lite": "./cloudflare/shims/iconv-lite.js",
+    // Self-contained pdfkit: the normal build reads its built-in font
+    // measurements from disk, which Workers don't have.
+    "pdfkit": "./server/node_modules/pdfkit/js/pdfkit.standalone.js",
+    // Email goes through Brevo's web API on Workers; SMTP can't run there.
+    "nodemailer": "./cloudflare/shims/nodemailer.js"
   },
 
-  "observability": { "enabled": true }
+  // PDF fonts are packaged into the Worker as raw bytes.
+  "rules": [{ "type": "Data", "globs": ["**/*.ttf"], "fallthrough": true }],
+
+  "observability": { "enabled": true },
+
+  // FREE test copy: `npx wrangler deploy --env test` → rentaflow-test.<you>.workers.dev
+  // Two PDF fonts instead of four so it fits the free plan's 3 MB limit.
+  // Online payments ON with Paystack TEST keys only (live keys stay refused).
+  "env": {
+    "test": {
+      "main": "server/worker-test.js",
+      "vars": {
+        "RUNTIME": "cloudflare",
+        "PAYMENTS_ENABLED": "true",
+        "PAYSTACK_ALLOW_LIVE": "false"
+      }
+    }
+  }
 }

@@ -1,9 +1,8 @@
 // Branded A4 PDFs: payment receipt, rent invoice and tenant account statement.
 // Burgundy / cream / gold to match RentaFlow, built with pdfkit from real
 // database records only.
-const fs = require("fs");
-const path = require("path");
 const PDFKit = require("pdfkit");
+const { loadFonts } = require("./fontData");
 const { frequencyLabel } = require("./rentFrequency");
 // Every balance on a document comes from the shared accounts rules.
 const { buildLedger, tenantAccountStatus } = require("./accounts");
@@ -39,20 +38,10 @@ function useLayout(landscape) {
 
 // Noto fonts include the Naira sign; fall back to built-ins (and "NGN")
 // if the font files are ever missing so documents still generate.
-const FONT_DIR = path.join(__dirname, "..", "..", "assets", "fonts");
-const FONT_FILES = {
-  body: "NotoSans-Regular.ttf",
-  semi: "NotoSans-SemiBold.ttf",
-  bold: "NotoSans-Bold.ttf",
-  display: "NotoSerif-Bold.ttf",
-};
+// Fonts come from fontData.js (packaged into the Worker on Cloudflare).
 const FALLBACK = { body: "Helvetica", semi: "Helvetica-Bold", bold: "Helvetica-Bold", display: "Times-Bold" };
-let fontsAvailable = null;
 function haveFonts() {
-  if (fontsAvailable === null) {
-    fontsAvailable = Object.values(FONT_FILES).every((f) => fs.existsSync(path.join(FONT_DIR, f)));
-  }
-  return fontsAvailable;
+  return Boolean(loadFonts());
 }
 
 // ---------------------------------------------------------------------------
@@ -112,7 +101,7 @@ function newDoc(title, { landscape = false } = {}) {
     bufferPages: true,
     info: { Title: title, Author: "RentaFlow", Creator: "RentaFlow" },
   });
-  const fonts = haveFonts() ? Object.fromEntries(Object.entries(FONT_FILES).map(([k, f]) => [k, path.join(FONT_DIR, f)])) : FALLBACK;
+  const fonts = loadFonts() || FALLBACK;
   for (const [name, src] of Object.entries(fonts)) doc.registerFont(name, src);
   doc.font("body");
   return doc;
