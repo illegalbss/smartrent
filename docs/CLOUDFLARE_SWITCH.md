@@ -50,6 +50,8 @@ Then: `git add .` and `git commit`
 - [ ] Brevo **API key** (Brevo > SMTP & API > API Keys). This is not the SMTP password
 - [ ] Database password changed, then updated in **both** places: Vercel and Hyperdrive
       (Cloudflare dashboard > Storage & Databases > Hyperdrive > `rentaflow-db`)
+- [ ] Hyperdrive **caching stays disabled** (it is off now). When it is on, a payment just
+      recorded can be missing from balances for up to a minute
 - [ ] Tell landlords and tenants the new address. **The installed app belongs to the old
       address**: everyone must open the new address and install again
 
