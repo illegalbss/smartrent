@@ -13,17 +13,10 @@ const { PrismaPg } = require("@prisma/adapter-pg");
 
 const onWorkers = process.env.RUNTIME === "cloudflare";
 
+// Called when a request first uses the database. On Workers, server/worker.js
+// provides the Hyperdrive binding; elsewhere DATABASE_URL is used.
 function connectionString() {
-  if (onWorkers) {
-    try {
-      // The Hyperdrive binding (wrangler.jsonc) when configured.
-      const { env } = require("cloudflare:workers");
-      if (env?.HYPERDRIVE?.connectionString) return env.HYPERDRIVE.connectionString;
-    } catch {
-      // not available — fall back below
-    }
-  }
-  return process.env.DATABASE_URL;
+  return globalThis.__RENTAFLOW_HYPERDRIVE__?.connectionString || process.env.DATABASE_URL;
 }
 
 function createClient() {

@@ -39,6 +39,10 @@
 
   "observability": { "enabled": true },
 
+  // Database: Hyperdrive (Cloudflare's connection pooler) in front of
+  // Supabase. The connection string lives in Cloudflare, not in this file.
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "c61677999a344f519986e7c4e542bcc7" }],
+
   // FREE test copy: `npx wrangler deploy --env test` → rentaflow-test.<you>.workers.dev
   // Two PDF fonts instead of four so it fits the free plan's 3 MB limit.
   // Online payments ON with Paystack TEST keys only (live keys stay refused).
@@ -49,7 +53,9 @@
         "RUNTIME": "cloudflare",
         "PAYMENTS_ENABLED": "true",
         "PAYSTACK_ALLOW_LIVE": "false"
-      }
+      },
+      // Bindings aren't inherited by environments, so repeat Hyperdrive here.
+      "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "c61677999a344f519986e7c4e542bcc7" }]
     }
   }
 }
