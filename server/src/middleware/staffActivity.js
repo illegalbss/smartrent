@@ -7,8 +7,8 @@ const prisma = require("../config/prisma");
 //
 // How it works: each rule matches a method + path. `before` runs ahead of the
 // route (so a deleted thing's name can still be shown), `summary` builds the
-// sentence once the route has succeeded. Logging never blocks or fails the
-// request itself.
+// sentence once the route has succeeded. The entry is saved just before the
+// reply is sent; a logging problem never fails the request itself.
 
 const naira = (v) => `₦${Number(v || 0).toLocaleString("en-NG", { maximumFractionDigits: 2 })}`;
 const FREQ = { MONTHLY: "month", QUARTERLY: "quarter", YEARLY: "year" };
@@ -374,6 +374,8 @@ const RULES = [
   }),
 ];
 
+const RECORD_TIMEOUT_MS = 5000;
+
 const nameCache = new Map();
 async function actorName(auth) {
   const key = `${auth.role}:${auth.id}`;
@@ -398,7 +400,7 @@ function staffActivity(req, res, next) {
     return originalJson(body);
   };
 
-  res.on("finish", async () => {
+  const record = async () => {
     try {
       if (res.statusCode >= 400) return;
       const ctx = { p, body: req.body || {}, q: req.query || {}, res: resBody?.data, pre: req._activityBefore };
@@ -423,7 +425,28 @@ function staffActivity(req, res, next) {
     } catch (err) {
       console.error("Activity log write failed:", err.message);
     }
-  });
+  };
+
+  // Save the entry BEFORE the reply goes out. Serverless hosts (Vercel,
+  // Cloudflare) may pause or stop the server the moment a reply is sent, so
+  // anything written afterwards can be lost. Capped, so a slow database
+  // never leaves the user waiting.
+  const originalEnd = res.end;
+  res.end = function end(...args) {
+    res.end = originalEnd;
+    let timer;
+    const cap = new Promise((resolve) => {
+      timer = setTimeout(() => {
+        console.error(`Activity log write is slow (${rule.action}); replying without waiting.`);
+        resolve();
+      }, RECORD_TIMEOUT_MS);
+    });
+    Promise.race([record(), cap]).finally(() => {
+      clearTimeout(timer);
+      originalEnd.apply(res, args);
+    });
+    return res;
+  };
 
   if (!rule.before) return next();
   Promise.resolve(rule.before({ p, body: req.body || {} }))
