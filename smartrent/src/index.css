@@ -62,6 +62,21 @@ code {
   from { stroke-dashoffset: 24; }
   to { stroke-dashoffset: 0; }
 }
+@keyframes grow-up {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+@keyframes ring-in {
+  from { stroke-dasharray: 0 1000; }
+}
+@keyframes sheen {
+  from { transform: translateX(-120%); }
+  to { transform: translateX(120%); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 
 @media (prefers-reduced-motion: no-preference) {
   /* Hero: plays once on load, staggered with --d */
@@ -84,6 +99,36 @@ code {
   .anim-check {
     stroke-dasharray: 24;
     animation: draw-check 500ms ease-out both;
+    animation-delay: var(--d, 0ms);
+  }
+
+  /* Dashboard: chart bars grow from the baseline, rings draw themselves,
+     and a soft gold sheen passes over the headline cards once. */
+  .anim-grow {
+    transform-origin: bottom;
+    animation: grow-up 800ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: var(--d, 0ms);
+  }
+  .anim-ring {
+    animation: ring-in 1200ms cubic-bezier(0.3, 0.7, 0.2, 1) both;
+    animation-delay: var(--d, 0ms);
+  }
+  .anim-sheen {
+    position: relative;
+    overflow: hidden;
+  }
+  .anim-sheen::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(105deg, transparent 35%, rgba(212, 160, 23, 0.16) 50%, transparent 65%);
+    transform: translateX(-120%);
+    animation: sheen 1400ms ease-out both;
+    animation-delay: calc(var(--d, 0ms) + 500ms);
+  }
+  .anim-fade {
+    animation: fade-in 500ms ease-out both;
     animation-delay: var(--d, 0ms);
   }
 

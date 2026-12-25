@@ -1,6 +1,7 @@
 const prisma = require("../config/prisma");
+const storage = require("../services/storage");
 const { tenantAccountStatus } = require("../services/accounts");
-const { renderReceipt, renderInvoice, renderStatement, renderFinancialReport, fileSafe, MONTH_NAMES } = require("../services/documents");
+const { renderReceipt, renderInvoice, renderStatement, renderTenantFile, renderFinancialReport, fileSafe, MONTH_NAMES } = require("../services/documents");
 
 // Everything the documents need, from the database.
 const TENANT_INCLUDE = {
@@ -110,4 +111,31 @@ async function downloadFinancialReport(req, res, next) {
   }
 }
 
-module.exports = { downloadOwnStatement, downloadTenantStatement, downloadReceipt, downloadInvoice, downloadFinancialReport };
+// Staff: the printable Tenant File — profile, identity, tenancy, full account
+// history and documents on file. The photo is optional: if it can't be read
+// the file still prints, with the tenant's initials instead.
+async function downloadTenantFile(req, res, next) {
+  try {
+    const tenant = await prisma.tenant.findFirst({
+      where: { id: req.params.tenantId, landlordId: req.landlordId },
+      include: { ...TENANT_INCLUDE, documents: { orderBy: { createdAt: "asc" }, select: { type: true, fileName: true, createdAt: true } } },
+    });
+    if (!tenant) return res.status(404).json({ success: false, error: "Tenant not found." });
+
+    let photo = null;
+    if (tenant.photoUrl) {
+      try {
+        photo = (await storage.getFile(tenant.photoUrl)).buffer;
+      } catch (err) {
+        console.warn("Tenant file: photo unavailable:", err.message);
+      }
+    }
+    const landlord = await landlordInfo(req.landlordId);
+    const buffer = await renderTenantFile({ tenant, landlord, photo });
+    sendPdf(res, buffer, `${fileSafe(tenant.name)}_Tenant_File_${today()}.pdf`);
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { downloadOwnStatement, downloadTenantStatement, downloadReceipt, downloadInvoice, downloadFinancialReport, downloadTenantFile };

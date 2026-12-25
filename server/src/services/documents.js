@@ -595,6 +595,217 @@ function renderStatement({ tenant, landlord }) {
 }
 
 // ---------------------------------------------------------------------------
+// TENANT FILE — everything kept about one tenant, like the paper file in a
+// cabinet: profile and photo, identity, next of kin, tenancy terms, the full
+// account history and the documents on file.
+const DOCUMENT_TYPE_NAMES = {
+  REFEREE_FORM: "Referee form",
+  TENANCY_AGREEMENT: "Tenancy agreement",
+  GOVERNMENT_ID: "Government ID",
+  PERSONAL_INFO_SHEET: "Personal information sheet",
+  UTILITY_BILL: "Utility bill",
+  INSPECTION_REPORT: "Inspection report",
+  OTHER: "Other document",
+};
+
+function renderTenantFile({ tenant, landlord, photo = null }) {
+  const doc = newDoc(`Tenant file – ${tenant.name}`);
+  const out = toBuffer(doc);
+  const title = "Tenant file";
+  const now = new Date();
+  const status = tenantAccountStatus(tenant, now);
+  const ledger = status.ledger;
+  const shop = tenant.occupantType === "SHOP_OWNER";
+  const bottom = () => PAGE.h - PAGE.footer - 18;
+  const newPage = () => {
+    doc.addPage();
+    return continuationHeader(doc, { title, landlord });
+  };
+
+  let y = header(doc, {
+    title: "TENANT FILE",
+    number: `File No. TF-${tenant.id.slice(-6).toUpperCase()}`,
+    dateLabel: `Printed ${fmtDate(now)}`,
+    landlord,
+  });
+
+  // --- Profile card: photo, name, status ---------------------------------
+  const cardH = 128;
+  doc.save().roundedRect(PAGE.left, y, CONTENT_W, cardH, 10).fillAndStroke(C.cream, C.border).restore();
+  doc.save().rect(PAGE.left, y + 10, 4, cardH - 20).fill(C.gold).restore();
+  const ph = { x: PAGE.left + 18, y: y + 14, w: 82, h: 100 };
+  let photoDrawn = false;
+  if (photo) {
+    try {
+      doc.save().roundedRect(ph.x, ph.y, ph.w, ph.h, 8).clip();
+      doc.image(photo, ph.x, ph.y, { cover: [ph.w, ph.h], align: "center", valign: "center" });
+      doc.restore();
+      photoDrawn = true;
+    } catch {
+      doc.restore(); // unsupported image format: fall back to initials
+    }
+  }
+  if (!photoDrawn) {
+    const initials = tenant.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "?";
+    doc.save().roundedRect(ph.x, ph.y, ph.w, ph.h, 8).fill(C.burgundy).restore();
+    doc.font("display").fontSize(28).fillColor(C.gold).text(initials, ph.x, ph.y + ph.h / 2 - 18, { width: ph.w, align: "center", lineBreak: false });
+  }
+  doc.save().roundedRect(ph.x, ph.y, ph.w, ph.h, 8).lineWidth(1).strokeColor(C.gold).stroke().restore();
+
+  const tx = ph.x + ph.w + 18;
+  const tw = PAGE.left + CONTENT_W - tx - 14;
+  label(doc, shop ? "Shop owner" : "Tenant", tx, y + 18, tw);
+  doc.font("display").fontSize(17).fillColor(C.burgundy).text(tenant.name, tx, y + 30, { width: tw - 120, ellipsis: true, lineBreak: false });
+  let ly = y + 54;
+  const profileLine = (text, muted = true) => {
+    doc.font("body").fontSize(9.5).fillColor(muted ? C.muted : C.text).text(text, tx, ly, { width: tw - 10, ellipsis: true, lineBreak: false });
+    ly += 15;
+  };
+  if (tenant.businessName) profileLine(tenant.businessName, false);
+  profileLine(tenant.room ? `${tenant.room.property.name} · ${shop ? "Shop/Unit" : "Room"} ${tenant.room.roomNumber}` : "No room assigned");
+  profileLine([tenant.phone, tenant.email].filter(Boolean).join("  ·  ") || "No phone or email on file");
+  if (tenant.dateCommencement) profileLine(`Tenant since ${fmtDate(tenant.dateCommencement)}`);
+
+  const chipText = status.accountStatus === "PAID" ? (ledger.balance < -0.005 ? "In credit" : "Paid up") : status.accountStatus === "PARTIAL" ? "Part paid" : "Owing";
+  chip(doc, chipText, PAGE.left + CONTENT_W - 14, y + 16, status.accountStatus === "PAID" ? "green" : status.accountStatus === "PARTIAL" ? "amber" : "red");
+  y += cardH + 18;
+
+  // --- Key/value sections with page breaks --------------------------------
+  const section = (heading, rows) => {
+    const shown = rows.filter(Boolean);
+    if (!shown.length) return;
+    // Start a section only if its heading and first two rows fit.
+    if (y + 20 + 26 * Math.min(shown.length, 2) > bottom()) y = newPage();
+    y = sectionTitle(doc, y, heading, landlord, title);
+    const keyW = 170;
+    shown.forEach(([k, v, opts = {}], i) => {
+      const text = v === null || v === undefined || v === "" ? "Not recorded" : String(v);
+      doc.font("semi").fontSize(9.5);
+      const h = Math.max(doc.heightOfString(text, { width: CONTENT_W - keyW - 24 }), 12) + 12;
+      if (y + h > bottom()) y = newPage();
+      if (i % 2 === 0) doc.save().rect(PAGE.left, y, CONTENT_W, h).fill(C.cream).restore();
+      doc.font("body").fontSize(9.5).fillColor(C.muted).text(k, PAGE.left + 12, y + 6, { width: keyW - 12 });
+      doc.font("semi").fontSize(9.5).fillColor(text === "Not recorded" ? "#A89C92" : opts.color || C.text).text(text, PAGE.left + keyW, y + 6, { width: CONTENT_W - keyW - 12 });
+      y += h;
+      doc.save().moveTo(PAGE.left, y).lineTo(PAGE.left + CONTENT_W, y).lineWidth(0.4).strokeColor(C.border).stroke().restore();
+    });
+    y += 16;
+  };
+
+  section("Personal details", [
+    ["Full name", tenant.name],
+    ["Phone", tenant.phone],
+    ["Email", tenant.email],
+    ["ID type", tenant.idType],
+    ["ID number", tenant.idNumber],
+    ["Home address", tenant.homeAddress],
+    ["State of origin", tenant.stateOfOrigin],
+  ]);
+  if (shop || tenant.businessName || tenant.cacNumber) {
+    section("Business", [
+      ["Business name", tenant.businessName],
+      ["CAC number", tenant.cacNumber],
+    ]);
+  }
+  section("Next of kin", [
+    ["Name", tenant.nextOfKinName],
+    ["Phone", tenant.nextOfKinPhone],
+  ]);
+  const room = tenant.room;
+  section("Tenancy", [
+    ["Property", room ? room.property.name : "No room assigned"],
+    room && ["Address", room.property.address],
+    room && [shop ? "Shop/Unit" : "Room", room.roomNumber],
+    room && ["Rent", `${money(room.rentAmount)} per ${frequencyLabel(room.rentFrequency)}`],
+    ["Start date", tenant.dateCommencement ? fmtDate(tenant.dateCommencement) : null],
+    ["Lease ends", tenant.dateExpiration ? fmtDate(tenant.dateExpiration) : null],
+    ["Renewal date", tenant.dateRenewal ? fmtDate(tenant.dateRenewal) : null],
+    ["Security deposit", tenant.securityDeposit ? money(tenant.securityDeposit) : null],
+    tenant.accountStartDate && ["Rent charged from", fmtDate(tenant.accountStartDate)],
+    Number(tenant.openingBalance || 0) > 0 && [
+      "Balance brought forward",
+      `${money(tenant.openingBalance)}${tenant.openingBalanceNote ? ` – ${tenant.openingBalanceNote}` : ""}`,
+    ],
+    ["Registered", `${fmtDate(tenant.createdAt)}${tenant.registeredByRole ? ` by the ${String(tenant.registeredByRole).toLowerCase()}` : ""}`],
+  ]);
+
+  // --- Account ------------------------------------------------------------
+  if (y + 140 > bottom()) y = newPage();
+  y = sectionTitle(doc, y, "Account summary", landlord, title);
+  y = tiles(doc, y, [
+    ["Total charged", money(ledger.totalDebit)],
+    ["Total paid", money(ledger.totalCredit), C.green],
+    ["Payments made", String((tenant.payments || []).length)],
+    [ledger.balance < -0.005 ? "In credit" : "Balance due", money(Math.abs(ledger.balance)), null, true],
+  ]) + 18;
+
+  y = sectionTitle(doc, y, "Account history", landlord, title);
+  const cols = [
+    { title: "Date", width: 68 },
+    { title: "Description", width: 187 },
+    { title: "Charged", width: 78, align: "right" },
+    { title: "Paid", width: 78, align: "right" },
+    { title: "Balance", width: CONTENT_W - 411, align: "right" },
+  ];
+  const historyRows = ledger.entries.length
+    ? ledger.entries.map((e) => ({
+        cells: [fmtDate(e.date), e.description, e.debit ? money(e.debit) : "", e.credit ? money(e.credit) : "", balanceText(e.balance)],
+        styles: { 3: { color: C.green }, 4: { font: "semi", color: e.balance > 0 ? C.red : C.text } },
+      }))
+    : [{ cells: ["", "No charges or payments yet", "", "", money(0)], styles: { 1: { color: C.muted } } }];
+  historyRows.push({
+    cells: [fmtDate(now), "Closing balance", money(ledger.totalDebit), money(ledger.totalCredit), balanceText(ledger.balance)],
+    bold: true,
+    fill: C.creamDeep,
+    styles: { 4: { font: "bold", color: ledger.balance > 0 ? C.red : C.green } },
+  });
+  y = table(doc, y, cols, historyRows, { onNewPage: () => continuationHeader(doc, { title, landlord }) }) + 18;
+
+  // --- Documents on file --------------------------------------------------
+  if (y + 70 > bottom()) y = newPage();
+  y = sectionTitle(doc, y, "Documents on file", landlord, title);
+  const files = tenant.documents || [];
+  if (files.length) {
+    y = table(
+      doc,
+      y,
+      [
+        { title: "Document", width: 150 },
+        { title: "File name", width: CONTENT_W - 240 },
+        { title: "Date added", width: 90, align: "right" },
+      ],
+      files.map((d) => ({ cells: [DOCUMENT_TYPE_NAMES[d.type] || "Document", d.fileName, fmtDate(d.createdAt)] })),
+      { onNewPage: () => continuationHeader(doc, { title, landlord }) }
+    ) + 10;
+  } else {
+    doc.font("body").fontSize(9.5).fillColor(C.muted).text("No documents uploaded yet.", PAGE.left, y);
+    y += 22;
+  }
+
+  // Two signature lines (landlord and tenant) side by side.
+  // The signature block may use the space just above the footer rule.
+  if (y + 64 > PAGE.h - PAGE.footer + 4) y = newPage();
+  const sw = (CONTENT_W - 40) / 2;
+  // Drawing inside the bottom margin would otherwise start a new page.
+  const savedBottom = doc.page.margins.bottom;
+  doc.page.margins.bottom = 0;
+  [
+    ["Landlord / agent", landlord.name],
+    ["Tenant", tenant.name],
+  ].forEach(([caption, name], i) => {
+    const x = PAGE.left + i * (sw + 40);
+    doc.save().moveTo(x, y + 34).lineTo(x + sw, y + 34).lineWidth(0.8).strokeColor(C.text).stroke().restore();
+    doc.font("semi").fontSize(9).fillColor(C.text).text(caption, x, y + 40, { width: sw, lineBreak: false });
+    doc.font("body").fontSize(8).fillColor(C.muted).text(`${name} · Date: ____________`, x, y + 53, { width: sw, ellipsis: true, lineBreak: false });
+  });
+  doc.page.margins.bottom = savedBottom;
+
+  footers(doc, landlord);
+  doc.end();
+  return out;
+}
+
+// ---------------------------------------------------------------------------
 // FINANCIAL REPORT (one tenant, one year or one month) — same figures as the
 // Financial Reports tab on the tenant page.
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -976,4 +1187,4 @@ function renderAccountsReport({ report, landlord, type, propertyName }) {
   return out;
 }
 
-module.exports = { renderReceipt, renderInvoice, renderStatement, renderFinancialReport, renderAccountsReport, ACCOUNT_DOCS, buildLedger, fileSafe, receiptNo, MONTH_NAMES };
+module.exports = { renderReceipt, renderInvoice, renderStatement, renderTenantFile, renderFinancialReport, renderAccountsReport, ACCOUNT_DOCS, buildLedger, fileSafe, receiptNo, MONTH_NAMES };

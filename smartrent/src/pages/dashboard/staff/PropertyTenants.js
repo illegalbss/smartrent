@@ -18,6 +18,7 @@ import AuthImage from "../../../components/AuthImage";
 import Modal from "../../../components/Modal";
 import ConfirmDialog from "../../../components/ConfirmDialog";
 import FormField from "../../../components/FormField";
+import IdentityFields, { EMPTY_IDENTITY, identityPayload } from "../../../components/tenants/IdentityFields";
 import { STAFF_NAV } from "../../../config/navigation";
 import { propertiesApi } from "../../../api/properties";
 import { tenantsApi } from "../../../api/tenants";
@@ -63,6 +64,7 @@ function RegisterTenantForm({ property, rooms, onSubmit, onCancel, submitting, e
     cacNumber: "",
     nextOfKinName: "",
     nextOfKinPhone: "",
+    ...EMPTY_IDENTITY,
   });
   const [inviteLink, setInviteLink] = useState("");
   const [registeredWithoutContact, setRegisteredWithoutContact] = useState(false);
@@ -80,6 +82,7 @@ function RegisterTenantForm({ property, rooms, onSubmit, onCancel, submitting, e
       ...(isCommercial
         ? { businessName: form.businessName || undefined, cacNumber: form.cacNumber || undefined }
         : { nextOfKinName: form.nextOfKinName || undefined, nextOfKinPhone: form.nextOfKinPhone || undefined }),
+      ...identityPayload(form),
     };
     const result = await onSubmit(payload);
     if (result?.inviteToken) {
@@ -184,6 +187,8 @@ function RegisterTenantForm({ property, rooms, onSubmit, onCancel, submitting, e
           <FormField label="Next of Kin Phone (optional)" name="nextOfKinPhone" value={form.nextOfKinPhone} onChange={(e) => setForm((f) => ({ ...f, nextOfKinPhone: e.target.value }))} />
         </div>
       )}
+
+      <IdentityFields form={form} setForm={setForm} />
 
       {error && <p className="mb-4 text-sm font-medium text-red-500">{error}</p>}
       <div className="flex gap-3">

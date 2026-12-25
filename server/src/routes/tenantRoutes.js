@@ -13,7 +13,16 @@ const {
   deleteTenant,
   uploadPhoto,
   getPhoto,
+  TENANT_ID_TYPES,
 } = require("../controllers/tenantController");
+
+// Identity details for the Tenant File: optional, bounded in length.
+const identityRules = [
+  body("idType").optional({ nullable: true, checkFalsy: true }).isIn(TENANT_ID_TYPES).withMessage("Choose an ID type from the list."),
+  body("idNumber").optional({ nullable: true }).isString().isLength({ max: 40 }).withMessage("ID number is too long."),
+  body("homeAddress").optional({ nullable: true }).isString().isLength({ max: 300 }).withMessage("Home address is too long."),
+  body("stateOfOrigin").optional({ nullable: true }).isString().isLength({ max: 60 }).withMessage("State of origin is too long."),
+];
 
 const router = Router();
 const staff = requireStaff();
@@ -35,6 +44,7 @@ router.post(
     body("dateRenewal").optional({ checkFalsy: true }).isISO8601().withMessage("Invalid renewal date."),
     body("accountStartDate").optional({ nullable: true, checkFalsy: true }).isISO8601().withMessage("Invalid 'charge rent from' date."),
     body("openingBalance").optional({ nullable: true, checkFalsy: true }).isFloat({ min: 0 }).withMessage("Balance brought forward must be zero or more."),
+    ...identityRules,
   ],
   registerTenant
 );
@@ -51,6 +61,7 @@ router.put(
     body("dateRenewal").optional({ nullable: true, checkFalsy: true }).isISO8601().withMessage("Invalid renewal date."),
     body("accountStartDate").optional({ nullable: true, checkFalsy: true }).isISO8601().withMessage("Invalid 'charge rent from' date."),
     body("openingBalance").optional({ nullable: true, checkFalsy: true }).isFloat({ min: 0 }).withMessage("Balance brought forward must be zero or more."),
+    ...identityRules,
   ],
   updateTenant
 );

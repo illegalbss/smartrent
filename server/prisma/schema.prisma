@@ -373,7 +373,13 @@ model Tenant {
   cacNumber          String?      @map("cac_number")
   nextOfKinName      String?      @map("next_of_kin_name")
   nextOfKinPhone     String?      @map("next_of_kin_phone")
-  registeredById     String?      @map("registered_by_id")
+  // Identity & origin (for the printed Tenant File). idType is one of
+  // TENANT_ID_TYPES in tenantController (NIN, Voter's card, …).
+  idType             String?      @map("id_type")
+  idNumber           String?      @map("id_number")
+  homeAddress        String?      @map("home_address")
+  stateOfOrigin      String?      @map("state_of_origin")
+  registeredById    String?      @map("registered_by_id")
   registeredByRole   ActorRole?   @map("registered_by_role")
   createdAt          DateTime     @default(now()) @map("created_at")
   updatedAt          DateTime     @updatedAt @map("updated_at")

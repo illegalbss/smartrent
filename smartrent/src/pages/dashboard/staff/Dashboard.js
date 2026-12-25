@@ -36,6 +36,7 @@ import { paymentsApi } from "../../../api/payments";
 import { maintenanceApi } from "../../../api/maintenance";
 import { useAuth } from "../../../context/AuthContext";
 import { api } from "../../../api/client";
+import { CountUp } from "../../../hooks/useCountUp";
 
 const OWNERSHIP_FILTERS = [
   { value: "ALL", label: "Both" },
@@ -65,17 +66,24 @@ function timeAgo(dateStr) {
 }
 
 // --- Headline cards ---------------------------------------------------------
-function KpiCard({ to, icon: Icon, label, value, detail, tone = "plain" }) {
+// `count` + `format` make the figure count up; `display` overrides what is
+// shown (e.g. two counters), while `value` stays the plain text for screen readers.
+function KpiCard({ to, icon: Icon, label, value, count, format, display, detail, tone = "plain", delay = 0 }) {
+  const shown = display ?? (count !== undefined ? <CountUp value={count} format={format} delay={delay} /> : value);
+  const spoken = value ?? (count !== undefined && format ? format(count) : count);
   const tones = {
     plain: { card: "border-[#EFE6D6] bg-white", icon: "bg-[#F6E7BC] text-brand-700", value: "text-site-text", chev: "text-brand-700", bar: "bg-gold-500" },
     green: { card: "border-[#EFE6D6] bg-white", icon: "bg-[#E3F2E7] text-[#1F6B3A]", value: "text-site-text", chev: "text-[#1F6B3A]", bar: "bg-[#1F6B3A]" },
     red: { card: "border-[#F2C9C9] bg-[#FDF1F1]", icon: "bg-[#FBE6E6] text-[#8A1C1C]", value: "text-[#8A1C1C]", chev: "text-[#8A1C1C]", bar: "bg-[#8A1C1C]" },
   }[tone];
   return (
+    // The entrance animation sits on a wrapper so it never fights the card's hover lift.
+    <div className="anim-rise flex min-w-0" style={{ "--d": `${delay}ms` }}>
     <Link
       to={to}
-      aria-label={`${label}: ${detail || value}`}
-      className={`group relative flex min-w-0 flex-col overflow-hidden rounded-[18px] border p-4 transition-[transform,box-shadow] duration-300 hover:shadow-[0_14px_30px_rgba(60,10,10,0.14)] motion-safe:hover:-translate-y-1 ${tones.card} ${ring}`}
+      aria-label={`${label}: ${detail || spoken}`}
+      style={{ "--d": `${delay}ms` }}
+      className={`anim-sheen group relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-[18px] border p-4 transition-[transform,box-shadow] duration-300 hover:shadow-[0_14px_30px_rgba(60,10,10,0.14)] motion-safe:hover:-translate-y-1 ${tones.card} ${ring}`}
     >
       <div className="flex items-start justify-between gap-2">
         <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-transform duration-300 motion-safe:group-hover:scale-110 ${tones.icon}`}>
@@ -88,7 +96,7 @@ function KpiCard({ to, icon: Icon, label, value, detail, tone = "plain" }) {
         />
       </div>
       <div className="mt-3 text-[13px] font-medium leading-snug text-site-muted">{label}</div>
-      <div className={`mt-0.5 break-words font-display text-[clamp(22px,2.1vw,28px)] font-bold leading-tight tabular-nums ${tones.value}`}>{value}</div>
+      <div className={`mt-0.5 break-words font-display text-[clamp(22px,2.1vw,28px)] font-bold leading-tight tabular-nums ${tones.value}`}>{shown}</div>
       {detail && (
         // The exact figure slides up on hover/keyboard focus; on touch
         // screens (no hover) it is always shown.
@@ -105,6 +113,7 @@ function KpiCard({ to, icon: Icon, label, value, detail, tone = "plain" }) {
         aria-hidden="true"
       />
     </Link>
+    </div>
   );
 }
 
@@ -129,8 +138,9 @@ function RentCollectionChart({ series, total }) {
           <div key={s.month} className="flex h-full flex-1 flex-col items-center justify-end">
             {s.total > 0 && <span className="mb-1 hidden text-[10px] text-site-muted sm:block">{formatNairaCompact(s.total)}</span>}
             <div
-              className={`w-full max-w-[34px] rounded-t-md ${i === nowMonth ? "bg-gold-500" : i < nowMonth ? "bg-brand-700" : "bg-[#EEE6D8]"}`}
-              style={{ height: `${s.total > 0 ? Math.max((s.total / max) * 170, 4) : 3}px` }}
+              className={`anim-grow w-full max-w-[34px] rounded-t-md transition-[filter] duration-200 hover:brightness-110 ${i === nowMonth ? "bg-gold-500" : i < nowMonth ? "bg-brand-700" : "bg-[#EEE6D8]"}`}
+              style={{ height: `${s.total > 0 ? Math.max((s.total / max) * 170, 4) : 3}px`, "--d": `${300 + i * 45}ms` }}
+              title={`${s.month}: ${formatNaira(s.total)}`}
             />
           </div>
         ))}
@@ -165,6 +175,8 @@ function OccupancyDonut({ overall, byOwnership }) {
           <svg width="140" height="140" viewBox="0 0 140 140" aria-hidden="true">
             <circle cx="70" cy="70" r={r} fill="none" stroke="#EEE6D8" strokeWidth="16" />
             <circle
+              className="anim-ring"
+              style={{ "--d": "350ms" }}
               cx="70"
               cy="70"
               r={r}
@@ -177,7 +189,9 @@ function OccupancyDonut({ overall, byOwnership }) {
             />
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <span className="font-display text-[28px] font-bold leading-none">{pct}%</span>
+            <span className="font-display text-[28px] font-bold leading-none tabular-nums">
+              <CountUp value={pct} delay={350} duration={1200} format={(n) => `${Math.round(n)}%`} />
+            </span>
             <span className="text-xs text-site-muted">Occupied</span>
           </div>
         </div>
@@ -508,7 +522,7 @@ function PaymentStatusStrip({ byStatus }) {
       ) : (
         <>
           <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-[#EEE6D8]" role="img" aria-label={segments.map((s) => `${s.label}: ${s.count} (${pct(s.count)}%)`).join(", ")}>
-            {segments.map((s) => s.count > 0 && <div key={s.key} className={s.bar} style={{ width: `${pct(s.count)}%` }} />)}
+            {segments.map((s, i) => s.count > 0 && <div key={s.key} className={`anim-fill ${s.bar}`} style={{ width: `${pct(s.count)}%`, "--d": `${200 + i * 150}ms` }} />)}
           </div>
           <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm">
             {segments.map((s) => (
@@ -551,7 +565,7 @@ function PropertyOverviewCard({ property }) {
           <span>{property.occupancyRate}%</span>
         </div>
         <div className="h-2 w-full overflow-hidden rounded-full bg-[#EEE6D8]">
-          <div className="h-full rounded-full bg-brand-700" style={{ width: `${property.occupancyRate}%` }} />
+          <div className="anim-fill h-full rounded-full bg-gradient-to-r from-brand-700 to-brand-500" style={{ width: `${property.occupancyRate}%`, "--d": "300ms" }} />
         </div>
       </div>
     </Link>
@@ -659,35 +673,49 @@ export default function StaffDashboard() {
       {data && (
         <div className="space-y-4">
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,140px),1fr))] gap-3 sm:gap-4">
-            <KpiCard to="/dashboard/staff/properties" icon={FaHome} label="Total Properties" value={data.overall.totalProperties} />
-            <KpiCard to="/dashboard/staff/properties" icon={FaDoorOpen} label="Total Units" value={data.overall.totalRooms} tone="green" />
-            <KpiCard to="/dashboard/staff/tenants" icon={FaUsers} label="Occupied / Vacant" value={`${data.overall.occupiedRooms} / ${data.overall.vacantRooms}`}
+            <KpiCard to="/dashboard/staff/properties" icon={FaHome} label="Total Properties" count={data.overall.totalProperties} delay={0} />
+            <KpiCard to="/dashboard/staff/properties" icon={FaDoorOpen} label="Total Units" count={data.overall.totalRooms} tone="green" delay={70} />
+            <KpiCard
+              to="/dashboard/staff/tenants"
+              icon={FaUsers}
+              label="Occupied / Vacant"
+              value={`${data.overall.occupiedRooms} / ${data.overall.vacantRooms}`}
+              display={
+                <>
+                  <CountUp value={data.overall.occupiedRooms} delay={140} /> / <CountUp value={data.overall.vacantRooms} delay={140} />
+                </>
+              }
               detail={`${data.overall.occupiedRooms} occupied, ${data.overall.vacantRooms} vacant`}
+              delay={140}
             />
             <KpiCard
               to="/dashboard/staff/payments"
               icon={FaMoneyBillWave}
               label="Rent Collected This Year"
-              value={formatNairaCompact(data.finance.collectedThisYear || 0)}
+              count={Number(data.finance.collectedThisYear || 0)}
+              format={formatNairaCompact}
               detail={`Exactly ${formatNaira(data.finance.collectedThisYear || 0)}`}
               tone="green"
+              delay={210}
             />
             <KpiCard
               to="/dashboard/staff/tenants"
               icon={FaExclamationCircle}
               label="Outstanding"
-              value={formatNairaCompact((properties || []).reduce((s, p) => s + Number(p.outstanding || 0), 0))}
+              count={(properties || []).reduce((s, p) => s + Number(p.outstanding || 0), 0)}
+              format={formatNairaCompact}
               detail={`Exactly ${formatNaira((properties || []).reduce((s, p) => s + Number(p.outstanding || 0), 0))}`}
               tone="red"
+              delay={280}
             />
           </div>
 
-          <div className="flex flex-wrap gap-4">
+          <div className="anim-rise flex flex-wrap gap-4" style={{ "--d": "200ms" }}>
             <RentCollectionChart series={data.finance.yearSeries || []} total={data.finance.collectedThisYear || 0} />
             <OccupancyDonut overall={data.overall} byOwnership={data.byOwnership} />
           </div>
 
-          <div className="flex flex-wrap items-start gap-4">
+          <div className="anim-rise flex flex-wrap items-start gap-4" style={{ "--d": "320ms" }}>
             <PropertiesOverview properties={properties || []} />
             <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
               <AttentionRequired arrears={data.finance.tenantsInArrears} totalOwing={data.finance.totalOwing} pendingMaintenance={pendingMaintenance} />
@@ -695,9 +723,11 @@ export default function StaffDashboard() {
             </div>
           </div>
 
-          <PaymentStatusStrip byStatus={data.finance.byStatus} />
+          <div className="anim-rise" style={{ "--d": "420ms" }}>
+            <PaymentStatusStrip byStatus={data.finance.byStatus} />
+          </div>
 
-          <section className="pt-2">
+          <section className="anim-fade pt-2" style={{ "--d": "500ms" }}>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <h2 className="m-0 font-display text-2xl font-bold">Your properties</h2>
               <div className="flex rounded-xl border border-site-border bg-white p-1" role="group" aria-label="Filter by ownership">
@@ -723,8 +753,11 @@ export default function StaffDashboard() {
               />
             ) : (
               <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-4">
-                {filteredProperties.map((p) => (
-                  <PropertyOverviewCard key={p.id} property={p} />
+                {filteredProperties.map((p, i) => (
+                  // Re-keyed by filter so switching filters replays the entrance.
+                  <div key={`${ownershipFilter}-${p.id}`} className="anim-rise" style={{ "--d": `${Math.min(i, 8) * 60}ms` }}>
+                    <PropertyOverviewCard property={p} />
+                  </div>
                 ))}
               </div>
             )}

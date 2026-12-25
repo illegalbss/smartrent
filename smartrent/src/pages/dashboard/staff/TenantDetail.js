@@ -19,6 +19,7 @@ import {
   FaCheckCircle,
   FaKey,
   FaWhatsapp,
+  FaFolderOpen,
 } from "react-icons/fa";
 import { whatsappUrl, loginLinkMessage } from "../../../utils/whatsapp";
 import DashboardShell from "../../../components/dashboard/DashboardShell";
@@ -29,6 +30,7 @@ import ConfirmDialog from "../../../components/ConfirmDialog";
 import ConfirmPaymentSheet from "../../../components/payments/ConfirmPaymentSheet";
 import { showPaymentSuccess } from "../../../utils/paymentSuccess";
 import FormField from "../../../components/FormField";
+import IdentityFields, { identityFromTenant, identityPayload } from "../../../components/tenants/IdentityFields";
 import { STAFF_NAV } from "../../../config/navigation";
 import { tenantsApi } from "../../../api/tenants";
 import { propertiesApi, roomsApi } from "../../../api/properties";
@@ -49,7 +51,7 @@ const DOC_TYPES = [
   { value: "OTHER", label: "Other" },
 ];
 
-const TABS = ["Overview", "Payments", "Financial Reports", "Complaints", "Documents", "Lease Info"];
+const TABS = ["Overview", "Personal Info", "Payments", "Financial Reports", "Complaints", "Documents", "Lease Info"];
 
 const PRIORITY_TONE = { LOW: "ink", MEDIUM: "amber", HIGH: "red" };
 const FREQUENCY_SHORT = { MONTHLY: "mo", QUARTERLY: "qtr", YEARLY: "yr" };
@@ -77,6 +79,11 @@ function TenantEditForm({ tenant, onSubmit, onCancel, submitting, error }) {
     accountStartDate: tenant.accountStartDate?.slice(0, 10) || "",
     openingBalance: tenant.openingBalance ? String(Number(tenant.openingBalance)) : "",
     openingBalanceNote: tenant.openingBalanceNote || "",
+    businessName: tenant.businessName || "",
+    cacNumber: tenant.cacNumber || "",
+    nextOfKinName: tenant.nextOfKinName || "",
+    nextOfKinPhone: tenant.nextOfKinPhone || "",
+    ...identityFromTenant(tenant),
   });
   const [properties, setProperties] = useState([]);
   const [rooms, setRooms] = useState([]);
@@ -114,6 +121,11 @@ function TenantEditForm({ tenant, onSubmit, onCancel, submitting, error }) {
           accountStartDate: form.accountStartDate || null,
           openingBalance: form.openingBalance ? Number(form.openingBalance) : null,
           openingBalanceNote: form.openingBalanceNote.trim() || null,
+          businessName: form.businessName.trim() || null,
+          cacNumber: form.cacNumber.trim() || null,
+          nextOfKinName: form.nextOfKinName.trim() || null,
+          nextOfKinPhone: form.nextOfKinPhone.trim() || null,
+          ...identityPayload(form),
         });
       }}
     >
@@ -126,6 +138,19 @@ function TenantEditForm({ tenant, onSubmit, onCancel, submitting, error }) {
         onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
       />
       <FormField label="Phone Number (used to log in)" name="phone" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} />
+
+      <IdentityFields form={form} setForm={setForm} />
+
+      <div className="grid grid-cols-1 gap-x-3 sm:grid-cols-2">
+        <FormField label="Next of Kin Name (optional)" name="nextOfKinName" value={form.nextOfKinName} onChange={(e) => setForm((f) => ({ ...f, nextOfKinName: e.target.value }))} />
+        <FormField label="Next of Kin Phone (optional)" name="nextOfKinPhone" value={form.nextOfKinPhone} onChange={(e) => setForm((f) => ({ ...f, nextOfKinPhone: e.target.value }))} />
+      </div>
+      {(tenant.occupantType === "SHOP_OWNER" || tenant.businessName || tenant.cacNumber) && (
+        <div className="grid grid-cols-1 gap-x-3 sm:grid-cols-2">
+          <FormField label="Business Name (optional)" name="businessName" value={form.businessName} onChange={(e) => setForm((f) => ({ ...f, businessName: e.target.value }))} />
+          <FormField label="CAC Number (optional)" name="cacNumber" value={form.cacNumber} onChange={(e) => setForm((f) => ({ ...f, cacNumber: e.target.value }))} />
+        </div>
+      )}
 
       <div className="mb-4">
         <label className="mb-1.5 block text-sm font-semibold text-ink-700">Property</label>
@@ -787,6 +812,76 @@ function DocumentsTab({ tenant, uploadForm, setUploadForm, onUpload, formError, 
   );
 }
 
+// Everything kept about the person — the same details the Tenant File prints.
+function PersonalInfoTab({ tenant, onEdit, onPrint }) {
+  const shop = tenant.occupantType === "SHOP_OWNER";
+  const groups = [
+    {
+      title: "Contact",
+      rows: [
+        ["Phone", tenant.phone],
+        ["Email", tenant.email],
+      ],
+    },
+    {
+      title: "Identity",
+      rows: [
+        ["ID type", tenant.idType],
+        ["ID number", tenant.idNumber],
+        ["Home address", tenant.homeAddress],
+        ["State of origin", tenant.stateOfOrigin],
+      ],
+    },
+    {
+      title: "Next of kin",
+      rows: [
+        ["Name", tenant.nextOfKinName],
+        ["Phone", tenant.nextOfKinPhone],
+      ],
+    },
+    ...(shop || tenant.businessName || tenant.cacNumber
+      ? [{ title: "Business", rows: [["Business name", tenant.businessName], ["CAC number", tenant.cacNumber]] }]
+      : []),
+  ];
+  const missing = groups.flatMap((g) => g.rows).filter(([, v]) => !v).length;
+  return (
+    <Card
+      title="Personal Information"
+      action={
+        <div className="flex gap-2">
+          <button onClick={onEdit} className="inline-flex items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-3 py-1.5 text-xs font-bold text-ink-700 hover:border-brand-300 hover:text-brand-600">
+            <FaEdit size={11} /> Edit
+          </button>
+          <button onClick={onPrint} className="inline-flex items-center gap-1.5 rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-600">
+            <FaFolderOpen size={11} /> Print Tenant File
+          </button>
+        </div>
+      }
+    >
+      {missing > 0 && (
+        <p className="mb-4 rounded-xl bg-gold-50 px-3.5 py-2.5 text-xs font-medium text-gold-800">
+          {missing} detail{missing === 1 ? " is" : "s are"} not recorded yet. Click Edit to complete this tenant&apos;s file.
+        </p>
+      )}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {groups.map((g) => (
+          <div key={g.title} className="rounded-2xl border border-ink-100 bg-ink-50/50 p-4">
+            <div className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-gold-700">{g.title}</div>
+            <dl className="space-y-2">
+              {g.rows.map(([k, v]) => (
+                <div key={k} className="flex items-start justify-between gap-3 text-sm">
+                  <dt className="shrink-0 text-ink-500">{k}</dt>
+                  <dd className={`break-words text-right font-semibold ${v ? "text-ink-800" : "text-ink-300"}`}>{v || "Not recorded"}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
 function LeaseInfoTab({ tenant }) {
   const status = leaseStatus(tenant);
   return (
@@ -1185,6 +1280,13 @@ export default function TenantDetail() {
             >
               <FaPrint size={12} /> Print Statement
             </button>
+            <button
+              onClick={() => preview.open({ title: `Tenant File — ${tenant.name}`, kind: "TENANT_FILE_PDF", load: () => paymentsApi.tenantFile(id) })}
+              title="Everything about this tenant on paper: details, ID, tenancy, full account and documents"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-gold-300 bg-gold-50 px-3.5 py-2 text-xs font-bold text-brand-700 hover:border-brand-300 hover:text-brand-600"
+            >
+              <FaFolderOpen size={12} /> Print Tenant File
+            </button>
             <button onClick={openReminderModal} className="inline-flex items-center gap-1.5 rounded-xl border border-ink-200 bg-white px-3.5 py-2 text-xs font-bold text-ink-700 hover:border-brand-300 hover:text-brand-600">
               <FaBell size={12} /> Send Reminder
             </button>
@@ -1224,6 +1326,13 @@ export default function TenantDetail() {
           </div>
 
           {activeTab === "Overview" && <OverviewTab tenant={tenant} />}
+          {activeTab === "Personal Info" && (
+            <PersonalInfoTab
+              tenant={tenant}
+              onEdit={() => setEditModal(true)}
+              onPrint={() => preview.open({ title: `Tenant File — ${tenant.name}`, kind: "TENANT_FILE_PDF", load: () => paymentsApi.tenantFile(id) })}
+            />
+          )}
           {activeTab === "Payments" && (
             <PaymentsTab
               tenant={tenant}

@@ -37,11 +37,11 @@ export function Card({ title, action, children, className = "" }) {
 
 export function StatCard({ label, value, sub, icon: Icon, title }) {
   return (
-    <div className="min-w-0 overflow-hidden rounded-[18px] border border-[#EFE6D6] bg-white p-5">
+    <div className="anim-fade group min-w-0 overflow-hidden rounded-[18px] border border-[#EFE6D6] bg-white p-5 transition-[box-shadow,border-color] duration-300 hover:border-[#E6D6B8] hover:shadow-[0_10px_24px_rgba(60,10,10,0.10)]">
       <div className="flex items-center justify-between gap-2">
         <span className="truncate text-[13px] text-site-muted">{label}</span>
         {Icon && (
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#F6E7BC] text-brand-700">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#F6E7BC] text-brand-700 transition-transform duration-300 motion-safe:group-hover:scale-110">
             <Icon size={14} />
           </span>
         )}

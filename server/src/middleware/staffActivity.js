@@ -34,6 +34,7 @@ const PRINT_KIND = {
   ARREARS_CSV: "Exported the arrears list to a spreadsheet (CSV)",
   INVOICE_PDF: "Downloaded an invoice PDF",
   STATEMENT_PDF: "Downloaded a statement PDF",
+  TENANT_FILE_PDF: "Downloaded a tenant file PDF",
 };
 
 // --- lookups used by `before` ----------------------------------------------
@@ -57,6 +58,10 @@ const TENANT_FIELDS = {
   cacNumber: "CAC number",
   nextOfKinName: "next of kin",
   nextOfKinPhone: "next of kin phone",
+  idType: "ID type",
+  idNumber: "ID number",
+  homeAddress: "home address",
+  stateOfOrigin: "state of origin",
 };
 const norm = (v) => {
   if (v === undefined) return undefined;
@@ -179,6 +184,13 @@ const RULES = [
     category: "downloads",
     before: ({ p }) => tenantInfo(p.tenantId),
     summary: ({ pre }) => `Generated (previewed) an invoice for ${pre?.name}`,
+    entity: ({ p }) => p.tenantId,
+  }),
+  R("GET", "^/tenants/(?<tenantId>[^/]+)/tenant-file$", {
+    action: "TENANT_FILE_DOWNLOADED",
+    category: "downloads",
+    before: ({ p }) => tenantInfo(p.tenantId),
+    summary: ({ pre }) => `Generated (previewed) the tenant file of ${pre?.name}`,
     entity: ({ p }) => p.tenantId,
   }),
 

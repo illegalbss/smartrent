@@ -54,6 +54,20 @@ function toTableRow(tenant) {
 // A new tenant is charged from the later of their move-in date and today,
 // so registering an existing tenant never invents years of old debt; any
 // real old debt is entered as the opening balance.
+// Identity details kept for the printed Tenant File. On create every key is
+// written (blank → null); on update only the keys that were sent.
+const TENANT_ID_TYPES = ["NIN", "Voter's card", "International passport", "Driver's licence", "Other"];
+const IDENTITY_KEYS = ["idType", "idNumber", "homeAddress", "stateOfOrigin"];
+function identityFields(body, { isNew }) {
+  const out = {};
+  for (const key of IDENTITY_KEYS) {
+    if (body[key] === undefined && !isNew) continue;
+    const value = typeof body[key] === "string" ? body[key].trim() : "";
+    out[key] = value || null;
+  }
+  return out;
+}
+
 function accountFields(body, { dateCommencement, isNew }) {
   const out = {};
   if (body.accountStartDate !== undefined) {
@@ -141,6 +155,7 @@ async function registerTenant(req, res, next) {
         cacNumber: cacNumber || null,
         nextOfKinName: nextOfKinName || null,
         nextOfKinPhone: nextOfKinPhone || null,
+        ...identityFields(req.body, { isNew: true }),
         inviteToken,
         registeredById: req.staffId,
         registeredByRole: req.staffRole,
@@ -308,6 +323,7 @@ async function updateTenant(req, res, next) {
         ...(cacNumber !== undefined && { cacNumber: cacNumber || null }),
         ...(nextOfKinName !== undefined && { nextOfKinName: nextOfKinName || null }),
         ...(nextOfKinPhone !== undefined && { nextOfKinPhone: nextOfKinPhone || null }),
+        ...identityFields(req.body, { isNew: false }),
         ...accountFields(req.body, { isNew: false }),
       },
     });
@@ -460,4 +476,5 @@ module.exports = {
   deleteTenant,
   uploadPhoto,
   getPhoto,
+  TENANT_ID_TYPES,
 };

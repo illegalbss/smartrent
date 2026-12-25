@@ -36,6 +36,7 @@ const ACTION_LABEL = {
   STATEMENT_DOWNLOADED: "Statement generated",
   RECEIPT_DOWNLOADED: "Receipt generated",
   INVOICE_DOWNLOADED: "Invoice generated",
+  TENANT_FILE_DOWNLOADED: "Tenant file generated",
   REPORT_GENERATED: "Report generated",
   PRINTED: "Printed / exported",
   SECRETARY_JOINED: "Secretary joined",
