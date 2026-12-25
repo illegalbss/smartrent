@@ -9,6 +9,7 @@ const {
   updateComplaintTriage,
   respondToComplaint,
   deleteComplaint,
+  createPaymentReport,
 } = require("../controllers/complaintController");
 
 const router = Router();
@@ -20,6 +21,7 @@ router.post(
   createComplaint
 );
 router.get("/tenant/complaints", requireAuth("tenant"), listOwnComplaints);
+router.post("/tenant/payment-report", requireAuth("tenant"), createPaymentReport);
 
 router.get("/complaints", requireStaff(), listComplaintsForStaff);
 router.post(

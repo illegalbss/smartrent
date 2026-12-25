@@ -1189,7 +1189,7 @@ function renderAccountsReport({ report, landlord, type, propertyName }) {
 
 // ---------------------------------------------------------------------------
 // RentaFlow's own payments report (super admin): landlords' plan payments.
-const PLAN_ITEM_TEXT = { BASIC: "RentaFlow plan", ADDON: "Online Payments add-on" };
+const PLAN_ITEM_TEXT = { BASIC: "Manual plan", ADDON: "Online plan" };
 const PLAN_STATUS_TEXT = { PENDING: ["Waiting", "#6B4E00"], CONFIRMED: ["Confirmed", "#1F6B3A"], REJECTED: ["Rejected", "#8A1C1C"] };
 
 function renderBillingReport({ payments, periodLabel }) {
@@ -1203,8 +1203,8 @@ function renderBillingReport({ payments, periodLabel }) {
   const sum = (list) => list.reduce((t, p) => t + Number(p.amountPaid || 0), 0);
   y = tiles(doc, y, [
     ["Received (confirmed)", money(sum(confirmed)), null, true],
-    ["RentaFlow plans", money(sum(confirmed.filter((p) => p.item === "BASIC")))],
-    ["Add-on", money(sum(confirmed.filter((p) => p.item === "ADDON")))],
+    ["Manual plans", money(sum(confirmed.filter((p) => p.item === "BASIC")))],
+    ["Online plans", money(sum(confirmed.filter((p) => p.item === "ADDON")))],
     ["Waiting to confirm", String(payments.filter((p) => p.status === "PENDING").length)],
   ]);
   y += 22;

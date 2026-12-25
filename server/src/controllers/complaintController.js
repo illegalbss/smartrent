@@ -23,6 +23,52 @@ async function createComplaint(req, res, next) {
   }
 }
 
+// Tenant reports a payment they made directly (transfer, cash, POS) by
+// filling in a form. It arrives in the landlord's Messages as a "Payment
+// report" so they can check it and record the payment.
+const PAY_METHODS = ["Bank transfer", "Cash", "POS", "Mobile money", "Other"];
+async function createPaymentReport(req, res, next) {
+  try {
+    const b = req.body || {};
+    const amount = Number(String(b.amount || "").replace(/[,\s₦]/g, ""));
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000) {
+      return res.status(400).json({ success: false, error: "Enter the amount you paid." });
+    }
+    const paidOn = new Date(b.paidOn);
+    if (Number.isNaN(paidOn.getTime()) || paidOn.getTime() > Date.now() + 864e5 || paidOn.getTime() < Date.now() - 2 * 366 * 864e5) {
+      return res.status(400).json({ success: false, error: "Enter the date you paid." });
+    }
+    if (!PAY_METHODS.includes(b.method)) return res.status(400).json({ success: false, error: "Choose how you paid." });
+    const senderName = String(b.senderName || "").trim().slice(0, 100);
+    if (b.method === "Bank transfer" && senderName.length < 2) {
+      return res.status(400).json({ success: false, error: "Enter the name on the account you sent the money from." });
+    }
+    const reference = String(b.reference || "").trim().slice(0, 100);
+    const note = String(b.note || "").trim().slice(0, 500);
+
+    const tenant = await prisma.tenant.findUnique({ where: { id: req.auth.id }, select: { id: true, landlordId: true } });
+    const naira = `₦${amount.toLocaleString("en-NG", { maximumFractionDigits: 2 })}`;
+    const dateText = paidOn.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Lagos" });
+    const message = [
+      "PAYMENT REPORT — please check and record it",
+      `Amount: ${naira}`,
+      `Date paid: ${dateText}`,
+      `How: ${b.method}`,
+      senderName ? `Sender name: ${senderName}` : null,
+      reference ? `Reference: ${reference}` : null,
+      note ? `Note: ${note}` : null,
+    ]
+      .filter(Boolean)
+      .join("\n");
+    const complaint = await prisma.complaint.create({
+      data: { landlordId: tenant.landlordId, tenantId: tenant.id, message, category: "Payment report", priority: "HIGH" },
+    });
+    res.status(201).json({ success: true, data: complaint });
+  } catch (err) {
+    next(err);
+  }
+}
+
 // Tenant views their own complaint thread.
 async function listOwnComplaints(req, res, next) {
   try {
@@ -166,6 +212,7 @@ async function deleteComplaint(req, res, next) {
 }
 
 module.exports = {
+  createPaymentReport,
   deleteComplaint,
   createComplaint,
   listOwnComplaints,

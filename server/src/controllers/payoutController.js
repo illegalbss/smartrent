@@ -15,7 +15,10 @@ function webhookUrlFor(req, landlordId) {
 // Status for the Online Payments page. Never includes the secret key.
 async function getPayoutStatus(req, res, next) {
   try {
-    const landlord = await prisma.landlord.findUnique({ where: { id: req.auth.id }, select: PAYSTACK_FIELDS });
+    const landlord = await prisma.landlord.findUnique({
+      where: { id: req.auth.id },
+      select: { ...PAYSTACK_FIELDS, rentBankName: true, rentAccountNumber: true, rentAccountName: true },
+    });
     const usable = landlordPaystack(landlord);
     res.json({
       success: true,
@@ -29,6 +32,9 @@ async function getPayoutStatus(req, res, next) {
         paystackPublicKey: landlord?.paystackPublicKey || null,
         paystackConnectedAt: landlord?.paystackConnectedAt || null,
         webhookUrl: webhookUrlFor(req, req.auth.id),
+        rentBank: landlord?.rentAccountNumber
+          ? { bankName: landlord.rentBankName, accountNumber: landlord.rentAccountNumber, accountName: landlord.rentAccountName }
+          : null,
         onlinePaymentsLive: paymentsEnabled(),
         liveKeysAllowed: liveKeysAllowed(),
       },
@@ -104,4 +110,25 @@ async function disconnectPaystack(req, res, next) {
   }
 }
 
-module.exports = { getPayoutStatus, connectPaystack, disconnectPaystack };
+// The landlord's own bank account, shown to their tenants for paying rent by
+// transfer. Works on any plan; send an empty account number to remove it.
+async function saveRentBank(req, res, next) {
+  try {
+    const accountNumber = String(req.body?.accountNumber || "").replace(/\s+/g, "");
+    const bankName = String(req.body?.bankName || "").trim().slice(0, 80);
+    const accountName = String(req.body?.accountName || "").trim().slice(0, 120);
+    if (!accountNumber) {
+      await prisma.landlord.update({ where: { id: req.auth.id }, data: { rentBankName: null, rentAccountNumber: null, rentAccountName: null } });
+      return res.json({ success: true, data: null });
+    }
+    if (!/^\d{10}$/.test(accountNumber)) return res.status(400).json({ success: false, error: "The account number must be 10 digits." });
+    if (bankName.length < 2) return res.status(400).json({ success: false, error: "Enter the bank name." });
+    if (accountName.length < 2) return res.status(400).json({ success: false, error: "Enter the account name." });
+    await prisma.landlord.update({ where: { id: req.auth.id }, data: { rentBankName: bankName, rentAccountNumber: accountNumber, rentAccountName: accountName } });
+    res.json({ success: true, data: { bankName, accountNumber, accountName } });
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { getPayoutStatus, connectPaystack, disconnectPaystack, saveRentBank };

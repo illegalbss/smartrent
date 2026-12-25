@@ -39,7 +39,7 @@ export const STAFF_NAV = [
   { to: "/dashboard/staff/history", label: "History log", icon: FaHistory },
   { to: "/dashboard/staff/secretaries", label: "Secretaries", icon: FaUserTie, landlordOnly: true },
   { to: "/dashboard/staff/subscription", label: "Subscription", icon: FaCrown, landlordOnly: true },
-  { to: "/dashboard/staff/payout-setup", label: "Online Payments", icon: FaWallet, landlordOnly: true },
+  { to: "/dashboard/staff/payout-setup", label: "Receiving Rent", icon: FaWallet, landlordOnly: true },
   { to: "/dashboard/staff/settings", label: "Settings", icon: FaCog },
 ];
 

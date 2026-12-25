@@ -91,7 +91,7 @@ export default function Complaints() {
                 </div>
                 <Badge tone={c.status === "OPEN" ? "amber" : "green"}>{c.status}</Badge>
               </div>
-              <p className="mt-3 text-sm text-ink-700">{c.message}</p>
+              <p className="mt-3 whitespace-pre-line text-sm text-ink-700">{c.message}</p>
               {c.response && (
                 <div className="mt-3 rounded-lg bg-brand-50 px-4 py-3 text-sm text-brand-800">
                   <span className="font-bold">Response:</span> {c.response}
@@ -120,7 +120,7 @@ export default function Complaints() {
 
       <Modal open={!!respondTarget} title="Respond to Complaint" onClose={() => setRespondTarget(null)}>
         <form onSubmit={handleRespond}>
-          <p className="mb-3 text-sm text-ink-600">{respondTarget?.message}</p>
+          <p className="mb-3 whitespace-pre-line text-sm text-ink-600">{respondTarget?.message}</p>
           <textarea
             value={responseText}
             onChange={(e) => setResponseText(e.target.value)}

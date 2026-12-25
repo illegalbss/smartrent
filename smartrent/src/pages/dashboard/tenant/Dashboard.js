@@ -49,48 +49,134 @@ function BalanceCard({ ps, rentFrequency }) {
   );
 }
 
-// Tells the landlord through the app's own messages (the Complaints inbox),
-// so a tenant who paid by transfer or cash can prompt them to record it.
-function TellLandlord({ amount }) {
-  const [state, setState] = useState("idle"); // idle | sending | sent | error
-  const [error, setError] = useState("");
+// The landlord's bank account, if they've added one, for paying by transfer.
+function LandlordBank({ bank }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="mt-3 rounded-xl border border-[#EFE6D6] bg-site-cream px-4 py-3 text-sm">
+      <div className="text-xs font-semibold uppercase tracking-wide text-site-muted">Pay by transfer to</div>
+      <div className="mt-1 font-semibold text-site-text">{bank.accountName}</div>
+      <div className="flex items-center gap-2">
+        <span className="font-mono text-base tracking-wide">{bank.accountNumber}</span>
+        <button
+          type="button"
+          onClick={() =>
+            navigator.clipboard?.writeText(bank.accountNumber).then(() => {
+              setCopied(true);
+              setTimeout(() => setCopied(false), 2000);
+            })
+          }
+          className={`rounded-lg border border-ink-200 bg-white px-2 py-0.5 text-xs font-bold text-ink-700 ${ring}`}
+        >
+          {copied ? "Copied" : "Copy"}
+        </button>
+      </div>
+      <div className="text-site-muted">{bank.bankName}</div>
+    </div>
+  );
+}
 
-  async function send() {
+const METHODS = ["Bank transfer", "Cash", "POS", "Mobile money", "Other"];
+const EMPTY_REPORT = { amount: "", paidOn: "", method: "Bank transfer", senderName: "", reference: "", note: "" };
+const inputCls = "w-full rounded-xl border border-ink-200 bg-white px-4 py-3 text-sm outline-none focus:border-brand-700";
+
+// "I have paid": the tenant types in the details themselves; it goes to the
+// landlord's Messages as a payment report so they can check and record it.
+function ReportPayment() {
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState(EMPTY_REPORT);
+  const [state, setState] = useState("idle"); // idle | sending | sent
+  const [error, setError] = useState("");
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  async function submit(e) {
+    e.preventDefault();
     setState("sending");
     setError("");
     try {
-      await complaintsApi.create(
-        `I have paid my rent${amount > 0 ? ` (${formatNaira(amount)})` : ""} on ${formatDate(new Date())}. Please confirm and record it. Thank you.`
-      );
+      await complaintsApi.reportPayment(form);
+      setForm(EMPTY_REPORT);
+      setOpen(false);
       setState("sent");
     } catch (err) {
       setError(err.message);
-      setState("error");
+      setState("idle");
     }
   }
 
-  if (state === "sent") {
+  if (state === "sent" && !open) {
     return (
-      <p role="status" className="m-0 mt-3 flex items-center gap-2 rounded-xl bg-[#E3F2E7] px-4 py-3 text-sm font-medium text-[#1F6B3A]">
-        <FaCheckCircle size={14} aria-hidden="true" /> Your landlord has been told. They will record it and your receipt will appear below.
-      </p>
+      <div role="status" className="m-0 mt-3 rounded-xl bg-[#E3F2E7] px-4 py-3 text-sm font-medium text-[#1F6B3A]">
+        <span className="flex items-center gap-2">
+          <FaCheckCircle size={14} aria-hidden="true" /> Sent to your landlord. Once they check and record it, your receipt will appear below.
+        </span>
+        <button type="button" onClick={() => setOpen(true)} className="mt-1 text-xs font-bold underline">
+          Report another payment
+        </button>
+      </div>
     );
   }
-  return (
-    <>
+  if (!open) {
+    return (
       <button
-        onClick={send}
-        disabled={state === "sending"}
-        className={`mt-3 flex min-h-[48px] w-full items-center justify-center rounded-xl border-[1.5px] border-brand-700 bg-white px-4 font-bold text-brand-700 transition disabled:opacity-60 motion-safe:enabled:hover:-translate-y-0.5 ${ring}`}
+        type="button"
+        onClick={() => setOpen(true)}
+        className={`mt-3 flex min-h-[48px] w-full items-center justify-center rounded-xl border-[1.5px] border-brand-700 bg-white px-4 font-bold text-brand-700 transition motion-safe:hover:-translate-y-0.5 ${ring}`}
       >
-        {state === "sending" ? "Sending…" : "I have paid, tell my landlord"}
+        I have paid — tell my landlord
       </button>
-      {state === "error" && (
-        <p role="alert" className="m-0 mt-2 text-sm text-[#8A1C1C]">
-          Couldn't send: {error}
+    );
+  }
+  const label = "mb-1.5 block text-sm font-semibold text-ink-700";
+  return (
+    <form onSubmit={submit} className="mt-3 space-y-3 rounded-xl border border-[#EFE6D6] p-4" autoComplete="off">
+      <div className="font-bold text-site-text">Tell your landlord about your payment</div>
+      <div>
+        <label htmlFor="rp-amount" className={label}>Amount you paid (₦) <span className="text-red-500">*</span></label>
+        <input id="rp-amount" type="number" inputMode="decimal" min="1" placeholder="Type the exact amount" value={form.amount} onChange={set("amount")} required className={inputCls} />
+      </div>
+      <div>
+        <label htmlFor="rp-date" className={label}>Date you paid <span className="text-red-500">*</span></label>
+        <input id="rp-date" type="date" value={form.paidOn} onChange={set("paidOn")} required className={inputCls} />
+      </div>
+      <div>
+        <label htmlFor="rp-method" className={label}>How you paid <span className="text-red-500">*</span></label>
+        <select id="rp-method" value={form.method} onChange={set("method")} className={inputCls}>
+          {METHODS.map((m) => (
+            <option key={m}>{m}</option>
+          ))}
+        </select>
+      </div>
+      {form.method !== "Cash" && (
+        <div>
+          <label htmlFor="rp-sender" className={label}>
+            Name on the account you paid from {form.method === "Bank transfer" && <span className="text-red-500">*</span>}
+          </label>
+          <input id="rp-sender" placeholder="As it shows on your bank app" value={form.senderName} onChange={set("senderName")} required={form.method === "Bank transfer"} className={inputCls} />
+        </div>
+      )}
+      <div>
+        <label htmlFor="rp-ref" className={label}>Transaction reference (optional)</label>
+        <input id="rp-ref" placeholder="From your bank app or receipt" value={form.reference} onChange={set("reference")} className={inputCls} />
+      </div>
+      <div>
+        <label htmlFor="rp-note" className={label}>Note (optional)</label>
+        <input id="rp-note" placeholder="e.g. Rent for January" value={form.note} onChange={set("note")} className={inputCls} />
+      </div>
+      {error && (
+        <p role="alert" className="m-0 text-sm text-[#8A1C1C]">
+          {error}
         </p>
       )}
-    </>
+      <div className="flex gap-2">
+        <button type="submit" disabled={state === "sending"} className={`min-h-[48px] flex-1 rounded-xl bg-brand-700 px-4 font-bold text-white disabled:opacity-60 ${ring}`}>
+          {state === "sending" ? "Sending…" : "Send to my landlord"}
+        </button>
+        <button type="button" onClick={() => setOpen(false)} className={`min-h-[48px] rounded-xl border border-ink-200 px-4 font-bold text-ink-600 ${ring}`}>
+          Cancel
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -207,6 +293,7 @@ export default function TenantDashboard() {
                     ? "Pay online below, or pay your landlord directly by transfer or cash and then let them know here."
                     : "Pay your landlord directly by transfer, cash or POS, then let them know here so they can record it."}
                 </p>
+                {profile.landlordBank && <LandlordBank bank={profile.landlordBank} />}
                 {/* Only shown when online payment is actually set up for this landlord. */}
                 {profile.onlinePaymentsAvailable && (
                   <button
@@ -217,7 +304,7 @@ export default function TenantDashboard() {
                     {paying ? "Opening secure payment…" : `Pay rent online — ${formatNaira(profile.room.rentAmount)}`}
                   </button>
                 )}
-                <TellLandlord amount={Number(profile.paymentStatus?.outstanding || 0)} />
+                <ReportPayment />
               </div>
 
               <div className={panel}>

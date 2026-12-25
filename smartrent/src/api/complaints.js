@@ -13,4 +13,6 @@ export const complaintsApi = {
   remove: (id) => api.delete(`/complaints/${id}`),
   listOwn: () => api.get("/tenant/complaints"),
   create: (message) => api.post("/tenant/complaints", { message }),
+  // Tenant's "I have paid" form: amount, paidOn, method, senderName, reference, note.
+  reportPayment: (data) => api.post("/tenant/payment-report", data),
 };

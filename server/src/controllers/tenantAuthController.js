@@ -99,11 +99,18 @@ async function getProfile(req, res, next) {
     // Only offer "Pay rent online" when it can actually work: payments are on,
     // the landlord has the add-on, and has connected their own Paystack
     // account (see services/paymentsSwitch.js).
-    const landlord = await prisma.landlord.findUnique({ where: { id: tenant.landlordId }, select: PAYSTACK_FIELDS });
+    const landlord = await prisma.landlord.findUnique({
+      where: { id: tenant.landlordId },
+      select: { ...PAYSTACK_FIELDS, rentBankName: true, rentAccountNumber: true, rentAccountName: true },
+    });
     const onlinePaymentsAvailable = landlordCanCollectOnline(landlord);
+    // The landlord's bank account for paying rent by transfer, if they've added one.
+    const landlordBank = landlord?.rentAccountNumber
+      ? { bankName: landlord.rentBankName, accountNumber: landlord.rentAccountNumber, accountName: landlord.rentAccountName }
+      : null;
 
     const { payments, ...tenantFields } = tenant;
-    res.json({ success: true, data: { ...sanitize(tenantFields), paymentStatus, onlinePaymentsAvailable } });
+    res.json({ success: true, data: { ...sanitize(tenantFields), paymentStatus, onlinePaymentsAvailable, landlordBank } });
   } catch (err) {
     next(err);
   }

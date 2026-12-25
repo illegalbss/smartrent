@@ -262,6 +262,11 @@ model Landlord {
   // add-on, off by default. Super Admin flips this on once a landlord
   // actually requests and pays for it; only then can tenants pay online.
   automaticPaymentsEnabled Boolean @default(false) @map("automatic_payments_enabled")
+  // The landlord's own bank account, shown to tenants so they can pay rent by
+  // transfer (works on any plan, no Paystack needed).
+  rentBankName             String?   @map("rent_bank_name")
+  rentAccountNumber        String?   @map("rent_account_number")
+  rentAccountName          String?   @map("rent_account_name")
   // When a paid add-on period ends (null = switched on by hand, no end date).
   addonPaidUntil           DateTime? @map("addon_paid_until")
   // Short code the landlord writes in their bank-transfer description so

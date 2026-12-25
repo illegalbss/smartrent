@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { FaCheckCircle, FaCopy, FaCrown, FaHourglassHalf, FaLock, FaPaperPlane, FaUniversity, FaWallet } from "react-icons/fa";
 import DashboardShell from "../../../components/dashboard/DashboardShell";
 import { Card, Badge, formatDate } from "../../../components/dashboard/UiKit";
@@ -8,7 +9,7 @@ import { billingApi } from "../../../api/billing";
 import { rememberBillingStatus } from "../../../components/dashboard/BillingBanner";
 
 const naira = (n) => `₦${Number(n || 0).toLocaleString("en-NG")}`;
-const ITEM_TEXT = { BASIC: "RentaFlow plan", ADDON: "Online Payments add-on" };
+const ITEM_TEXT = { BASIC: "Manual plan", ADDON: "Online plan" };
 const periodText = (p) => (p.period === "YEAR" ? "1 year" : p.months > 1 ? `${p.months} months` : "1 month");
 const STATUS_CHIP = { PENDING: ["amber", "Waiting for check"], CONFIRMED: ["green", "Confirmed"], REJECTED: ["red", "Not confirmed"] };
 const EMPTY_FORM = { amountPaid: "", paidOn: "", senderName: "", note: "" };
@@ -45,9 +46,7 @@ function StatusCard({ s }) {
       <div>
         <div className="font-display text-lg font-bold">{v.title}</div>
         <div className="mt-0.5 text-sm">{v.body}</div>
-        {s.addonActive && (
-          <div className="mt-1 text-sm">Online Payments add-on: on{s.addonPaidUntil ? ` until ${formatDate(s.addonPaidUntil)}` : ""}.</div>
-        )}
+        {s.addonActive && <div className="mt-1 text-sm">You&apos;re on the Online plan{s.addonPaidUntil ? ` until ${formatDate(s.addonPaidUntil)}` : ""}.</div>}
       </div>
     </div>
   );
@@ -108,6 +107,19 @@ export default function Subscription() {
         <div className="mx-auto max-w-3xl space-y-4">
           <StatusCard s={s} />
 
+          {s.addonActive && (
+            <Link
+              to="/dashboard/staff/payout-setup"
+              className="flex items-center gap-3 rounded-xl bg-[#FBF5E6] px-4 py-3.5 text-sm font-medium text-site-text ring-1 ring-[#EFE6D6] hover:bg-[#F6EBD0]"
+            >
+              <FaWallet size={15} className="shrink-0 text-brand-700" aria-hidden="true" />
+              <span className="flex-1">
+                <b>Next:</b> connect your Paystack account so tenants can pay online.
+              </span>
+              <span className="font-bold text-brand-700">Receiving Rent →</span>
+            </Link>
+          )}
+
           {sent && (
             <div className="flex items-start gap-3 rounded-xl bg-[#E3F2E7] px-4 py-3.5 text-sm font-medium text-[#1F6B3A]">
               <FaCheckCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
@@ -117,11 +129,11 @@ export default function Subscription() {
 
           {!s.isDemo && (
             <Card>
-              <h2 className="m-0 font-display text-lg font-bold text-site-text">1. Choose what to pay for</h2>
+              <h2 className="m-0 font-display text-lg font-bold text-site-text">1. Choose your plan</h2>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 {[
-                  ["BASIC", "RentaFlow plan", "Everything in RentaFlow. You record rent payments yourself.", FaCrown],
-                  ["ADDON", "Online Payments add-on", "Tenants pay rent online, straight into your own Paystack account.", FaWallet],
+                  ["BASIC", "Manual plan", "Everything in RentaFlow. Tenants pay you by transfer, cash or POS and you record it.", FaCrown],
+                  ["ADDON", "Online plan", "Everything in the Manual plan, plus tenants pay rent online straight into your own Paystack account.", FaWallet],
                 ].map(([key, title, body, Icon]) => (
                   <button
                     key={key}
@@ -161,7 +173,14 @@ export default function Subscription() {
                 </option>
               </select>
               {item === "ADDON" && (
-                <p className="m-0 mt-2 text-xs text-ink-500">The add-on is on top of the RentaFlow plan. After it&apos;s confirmed, connect your Paystack account under Online Payments.</p>
+                <div className="mt-3 rounded-xl bg-site-cream px-4 py-3 text-xs text-ink-600">
+                  <b className="text-site-text">You&apos;ll also need a Paystack account.</b> Without a registered business, Paystack asks for your BVN, a valid ID
+                  and a bank account in your name; with one, your CAC documents. After your payment is confirmed you connect it under{" "}
+                  <Link to="/dashboard/staff/payout-setup" className="font-semibold text-brand-700 underline">
+                    Receiving Rent
+                  </Link>
+                  . <b>Don&apos;t have these?</b> Choose the Manual plan — tenants can still pay into your bank account and tell you in the app.
+                </div>
               )}
             </Card>
           )}

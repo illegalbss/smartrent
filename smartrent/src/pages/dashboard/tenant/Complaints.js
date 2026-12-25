@@ -71,7 +71,7 @@ export default function TenantComplaints() {
                 <div className="text-xs text-ink-400">{formatDate(c.createdAt)}</div>
                 <Badge tone={c.status === "OPEN" ? "amber" : "green"}>{c.status}</Badge>
               </div>
-              <p className="mt-2 text-sm text-ink-700">{c.message}</p>
+              <p className="mt-2 whitespace-pre-line text-sm text-ink-700">{c.message}</p>
               {c.response && (
                 <div className="mt-3 rounded-lg bg-brand-50 px-4 py-3 text-sm text-brand-800">
                   <span className="font-bold">Response:</span> {c.response}

@@ -20,7 +20,7 @@ const {
   ensureBillingCode,
 } = require("../services/billing");
 
-const ITEM_TEXT = { BASIC: "RentaFlow plan", ADDON: "Online Payments add-on" };
+const ITEM_TEXT = { BASIC: "Manual plan", ADDON: "Online plan" };
 const periodText = (p) => (p.period === "YEAR" ? "1 year" : p.months > 1 ? `${p.months} months` : "1 month");
 const RECEIPT_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
 const MAX_PENDING = 3;
@@ -316,12 +316,14 @@ async function confirmPlanPayment(req, res, next) {
     const months = payment.period === "YEAR" ? 12 : payment.months || 1;
     const l = payment.landlord;
     // Extends from the current end date if still running, so no paid or trial days are lost.
+    // The Online plan includes everything in the Manual plan, so it also keeps the account open.
     const current = payment.item === "ADDON" ? l.addonPaidUntil : l.nextBillingDate;
     const from = current && new Date(current) > now ? new Date(current) : now;
     const until = addMonths(from, months);
+    const accountUntil = l.nextBillingDate && new Date(l.nextBillingDate) > until ? new Date(l.nextBillingDate) : until;
     const landlordData =
       payment.item === "ADDON"
-        ? { automaticPaymentsEnabled: true, addonPaidUntil: until }
+        ? { automaticPaymentsEnabled: true, addonPaidUntil: until, subscriptionStatus: "ACTIVE", nextBillingDate: accountUntil }
         : { subscriptionStatus: "ACTIVE", nextBillingDate: until };
 
     const result = await prisma.$transaction(async (tx) => {
@@ -348,13 +350,18 @@ async function confirmPlanPayment(req, res, next) {
         "",
         `We've received your payment of ${naira(payment.amountPaid)} for the ${ITEM_TEXT[payment.item]} (${periodText(payment)}).`,
         `It is now paid until ${dateText(until)}.`,
-        payment.item === "BASIC" ? "Your account is fully open — you can add and change records again." : "Online rent payments are switched on for your account.",
+        "Your account is fully open — you can add and change records.",
+        payment.item === "ADDON"
+          ? "Next step: connect your own Paystack account under Receiving Rent in your RentaFlow menu, so tenants can pay you online."
+          : null,
         "",
         `Open RentaFlow: ${webUrl()}/login`,
         "",
         "Thank you,",
         "RentaFlow",
-      ].join("\n"),
+      ]
+        .filter((line) => line !== null)
+        .join("\n"),
     });
 
     res.json({ success: true, data: { coversFrom: from, coversUntil: until } });

@@ -6,7 +6,7 @@ import Modal from "../Modal";
 import FormField from "../FormField";
 import { formatDate, formatNaira } from "../dashboard/UiKit";
 
-const ITEM_TEXT = { BASIC: "RentaFlow plan", ADDON: "Online Payments add-on" };
+const ITEM_TEXT = { BASIC: "Manual plan", ADDON: "Online plan" };
 const periodText = (p) => (p.period === "YEAR" ? "1 year" : p.months > 1 ? `${p.months} months` : "1 month");
 const STATUS = {
   PENDING: ["bg-[#FFF1CC] text-[#6B4E00]", "Waiting"],
