@@ -10,12 +10,15 @@ import {
   FaCheckCircle,
   FaSignOutAlt,
   FaTrash,
-  FaChevronDown,
   FaChevronRight,
   FaStore,
   FaHome,
   FaHistory,
   FaChartBar,
+  FaUsers,
+  FaExclamationTriangle,
+  FaHourglassHalf,
+  FaTimesCircle,
 } from "react-icons/fa";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import { superAdminApi } from "../../api/superAdmin";
@@ -25,6 +28,7 @@ import Modal from "../../components/Modal";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import FormField from "../../components/FormField";
 import { useAuth } from "../../context/AuthContext";
+import { CountUp } from "../../hooks/useCountUp";
 
 const SECTIONS = [
   { key: "overview", label: "Overview", icon: FaChartBar },
@@ -64,16 +68,72 @@ function AddonPriceNote() {
   );
 }
 
-function StatCard({ label, value, icon: Icon, title }) {
+function StatCard({ label, value, count, format, icon: Icon, title, delay = 0 }) {
   return (
-    <div className="min-w-0 rounded-[18px] border border-[#EFE6D6] bg-white p-5" title={title}>
-      <div className="flex items-center justify-between">
-        <p className="m-0 text-[13px] text-site-muted">{label}</p>
-        {Icon && <Icon size={13} className="text-gold-600" aria-hidden="true" />}
+    // Entrance on the wrapper so it never fights the hover lift.
+    <div className="anim-rise min-w-0" style={{ "--d": `${delay}ms` }}>
+      <div
+        className="group h-full min-w-0 rounded-[18px] border border-[#EFE6D6] bg-white p-5 transition-[transform,box-shadow] duration-300 hover:shadow-[0_14px_30px_rgba(60,10,10,0.12)] motion-safe:hover:-translate-y-1"
+        title={title}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <p className="m-0 text-[13px] text-site-muted">{label}</p>
+          {Icon && (
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#F6E7BC] text-brand-700 transition-transform duration-300 motion-safe:group-hover:scale-110">
+              <Icon size={13} aria-hidden="true" />
+            </span>
+          )}
+        </div>
+        <p className="m-0 mt-1 break-words font-display text-[clamp(22px,6vw,26px)] font-bold tabular-nums text-site-text">
+          {count !== undefined ? <CountUp value={count} format={format} delay={delay} /> : value}
+        </p>
       </div>
-      <p className="m-0 mt-1 break-words font-display text-[clamp(22px,6vw,26px)] font-bold text-site-text">{value}</p>
     </div>
   );
+}
+
+// Headline tiles on the overview: count-up figure, big faded icon, lift on hover.
+const TILE_TONES = {
+  plain: { box: "border border-[#EFE6D6] bg-white", label: "text-site-muted", sub: "text-site-muted", icon: "text-[#F1E6CC]" },
+  maroon: { box: "anim-sheen bg-gradient-to-br from-brand-700 via-[#4A0D0D] to-site-deep text-white", label: "text-[#F3D9A0]", sub: "text-[#F3D9A0]", icon: "text-white/10" },
+  red: { box: "bg-[#FBE6E6] text-[#8A1C1C]", label: "", sub: "", icon: "text-[#8A1C1C]/10" },
+  amber: { box: "bg-[#FFF1CC] text-[#6B4E00]", label: "", sub: "", icon: "text-[#6B4E00]/10" },
+};
+function OverviewTile({ label, count, format, sub, tone = "plain", icon: Icon, delay = 0, title }) {
+  const t = TILE_TONES[tone];
+  return (
+    <div className="anim-rise min-w-0" style={{ "--d": `${delay}ms` }}>
+      <div
+        style={{ "--d": `${delay}ms` }}
+        title={title}
+        className={`relative h-full overflow-hidden rounded-[18px] p-5 transition-[transform,box-shadow] duration-300 hover:shadow-[0_16px_34px_rgba(60,10,10,0.16)] motion-safe:hover:-translate-y-1 ${t.box}`}
+      >
+        {Icon && <Icon size={74} className={`pointer-events-none absolute -bottom-3 -right-2 ${t.icon}`} aria-hidden="true" />}
+        <div className={`relative text-[13px] ${t.label}`}>{label}</div>
+        <div className="relative mt-1 truncate font-display text-[30px] font-bold tabular-nums">
+          {count === null || count === undefined ? "…" : <CountUp value={count} format={format} delay={delay} />}
+        </div>
+        {sub && <div className={`relative mt-2 text-[13px] ${t.sub}`}>{sub}</div>}
+      </div>
+    </div>
+  );
+}
+
+function Initials({ name }) {
+  const letters = String(name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
+  return (
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#F6E7BC] to-[#E6C26A] text-xs font-bold text-brand-700" aria-hidden="true">
+      {letters || "?"}
+    </span>
+  );
+}
+
+const planCard =
+  "relative overflow-hidden rounded-[18px] border border-[#EFE6D6] bg-white p-4 pt-5 transition-[transform,box-shadow] duration-300 before:absolute before:inset-x-0 before:top-0 before:h-1 before:bg-gradient-to-r before:from-brand-700 before:to-gold-500 hover:shadow-[0_14px_30px_rgba(60,10,10,0.12)] motion-safe:hover:-translate-y-1";
+
+function greetingNow() {
+  const h = Number(new Date().toLocaleString("en-GB", { hour: "numeric", hour12: false, timeZone: "Africa/Lagos" }));
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
 }
 
 const WEEK_MS = 7 * 86400000;
@@ -105,32 +165,22 @@ function OverviewSection({ landlords, revenue, storageUsage, logs, onOpenLandlor
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4">
-        <div className="rounded-[18px] border border-[#EFE6D6] bg-white p-5">
-          <div className="text-[13px] text-site-muted">Landlords</div>
-          <div className="mt-1 font-display text-[30px] font-bold">{landlords.length}</div>
-          <div className="mt-2 text-[13px] text-site-muted">
-            {count("ACTIVE")} active, {count("TRIAL")} on trial
-          </div>
-        </div>
-        <div className="rounded-[18px] bg-brand-700 p-5 text-white">
-          <div className="text-[13px] text-[#F3D9A0]">Revenue this month</div>
-          <div className="mt-1 truncate font-display text-[30px] font-bold" title={revenue ? formatNaira(revenue.monthlyRevenue) : undefined}>
-            {revenue ? formatNairaCompact(revenue.monthlyRevenue) : "…"}
-          </div>
-          {revenue && <div className="mt-2 text-[13px] text-[#F3D9A0]">{formatNairaCompact(revenue.totalRevenue)} all time</div>}
-        </div>
-        <div className="rounded-[18px] bg-[#FBE6E6] p-5 text-[#8A1C1C]">
-          <div className="text-[13px]">Subscriptions expired</div>
-          <div className="mt-1 font-display text-[30px] font-bold">{count("EXPIRED")}</div>
-        </div>
-        <div className="rounded-[18px] bg-[#FFF1CC] p-5 text-[#6B4E00]">
-          <div className="text-[13px]">Trials</div>
-          <div className="mt-1 font-display text-[30px] font-bold">{count("TRIAL")}</div>
-          <div className="mt-2 text-[13px]">{trialsEndingSoon} ending within 7 days</div>
-        </div>
+        <OverviewTile label="Landlords" count={landlords.length} icon={FaUsers} sub={`${count("ACTIVE")} active, ${count("TRIAL")} on trial`} delay={0} />
+        <OverviewTile
+          label="Revenue this month"
+          tone="maroon"
+          icon={FaMoneyBillWave}
+          count={revenue ? Number(revenue.monthlyRevenue || 0) : null}
+          format={formatNairaCompact}
+          title={revenue ? formatNaira(revenue.monthlyRevenue) : undefined}
+          sub={revenue ? `${formatNairaCompact(revenue.totalRevenue)} all time` : null}
+          delay={80}
+        />
+        <OverviewTile label="Subscriptions expired" tone="red" icon={FaTimesCircle} count={count("EXPIRED")} delay={160} />
+        <OverviewTile label="Trials" tone="amber" icon={FaHourglassHalf} count={count("TRIAL")} sub={`${trialsEndingSoon} ending within 7 days`} delay={240} />
       </div>
 
-      <div className="flex flex-wrap gap-4">
+      <div className="anim-rise flex flex-wrap gap-4" style={{ "--d": "260ms" }}>
         <div className="min-w-0 flex-[2_1_460px] rounded-[18px] border border-[#EFE6D6] bg-white px-5 pb-3 pt-1 sm:px-6">
           <div className="flex items-center justify-between py-3.5">
             <h2 className="m-0 font-display text-xl font-bold">Newest landlords</h2>
@@ -149,11 +199,16 @@ function OverviewSection({ landlords, revenue, storageUsage, logs, onOpenLandlor
                 </tr>
               </thead>
               <tbody>
-                {recent.map((l) => (
-                  <tr key={l.id} className="border-b border-[#F3ECDF] last:border-b-0">
+                {recent.map((l, i) => (
+                  <tr key={l.id} className="anim-fade border-b border-[#F3ECDF] transition-colors last:border-b-0 hover:bg-site-cream" style={{ "--d": `${400 + i * 70}ms` }}>
                     <td className="py-3 pr-2">
-                      <div className="font-semibold">{l.name}</div>
-                      <div className="text-xs text-site-muted">Joined {formatDate(l.createdAt)}</div>
+                      <div className="flex items-center gap-3">
+                        <Initials name={l.name} />
+                        <div className="min-w-0">
+                          <div className="font-semibold">{l.name}</div>
+                          <div className="text-xs text-site-muted">Joined {formatDate(l.createdAt)}</div>
+                        </div>
+                      </div>
                     </td>
                     <td className="hidden py-3 pr-2 sm:table-cell">{l.plan?.name || "—"}</td>
                     <td className="py-3 pr-2">{l.totalRooms}</td>
@@ -178,7 +233,11 @@ function OverviewSection({ landlords, revenue, storageUsage, logs, onOpenLandlor
               {weeks.map((n, i) => (
                 <div key={i} className="flex h-full flex-1 flex-col items-center justify-end">
                   <span className="mb-1 text-[11px] text-site-muted">{n}</span>
-                  <div className={`w-full rounded-t-md ${i === 5 ? "bg-brand-700" : "bg-[#E6C26A]"}`} style={{ height: `${Math.max((n / maxWeek) * 80, 3)}px` }} />
+                  <div
+                    className={`anim-grow w-full rounded-t-md transition-[filter] duration-200 hover:brightness-110 ${i === 5 ? "bg-gradient-to-t from-brand-700 to-brand-500" : "bg-gradient-to-t from-[#D4A017] to-[#EBCB78]"}`}
+                    style={{ height: `${Math.max((n / maxWeek) * 80, 3)}px`, "--d": `${450 + i * 60}ms` }}
+                    title={`${n} new`}
+                  />
                 </div>
               ))}
             </div>
@@ -191,15 +250,31 @@ function OverviewSection({ landlords, revenue, storageUsage, logs, onOpenLandlor
           <div className="rounded-[18px] border border-[#EFE6D6] bg-white p-5">
             <h2 className="m-0 font-display text-xl font-bold">Platform health</h2>
             <dl className="m-0 mt-3 space-y-2.5 text-sm">
-              <div className="flex justify-between gap-3">
-                <dt>Failed logins, last 24h</dt>
-                <dd className={`m-0 font-semibold ${failedLogins24h > 10 ? "text-[#8A1C1C]" : ""}`}>{logs ? failedLogins24h : "…"}</dd>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="flex items-center gap-2">
+                  <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
+                    {failedLogins24h > 10 && <span className="absolute inline-flex h-full w-full rounded-full bg-[#C0392B] opacity-60 motion-safe:animate-ping" />}
+                    <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${failedLogins24h > 10 ? "bg-[#C0392B]" : "bg-[#1F6B3A]"}`} />
+                  </span>
+                  Failed logins, last 24h
+                </dt>
+                <dd className={`m-0 font-semibold tabular-nums ${failedLogins24h > 10 ? "text-[#8A1C1C]" : ""}`}>{logs ? <CountUp value={failedLogins24h} delay={500} /> : "…"}</dd>
               </div>
-              <div className="flex justify-between gap-3">
-                <dt>File storage used</dt>
-                <dd className={`m-0 font-semibold ${storage?.warning ? "text-[#8A1C1C]" : "text-[#1F6B3A]"}`}>
-                  {storage ? `${storage.usedPercent}%` : "…"}
-                </dd>
+              <div>
+                <div className="flex justify-between gap-3">
+                  <dt>File storage used</dt>
+                  <dd className={`m-0 font-semibold tabular-nums ${storage?.warning ? "text-[#8A1C1C]" : "text-[#1F6B3A]"}`}>
+                    {storage ? `${storage.usedPercent}%` : "…"}
+                  </dd>
+                </div>
+                {storage && (
+                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#EEE6D8]">
+                    <div
+                      className={`anim-fill h-full rounded-full ${storage.warning ? "bg-[#C0392B]" : "bg-[#1F6B3A]"}`}
+                      style={{ width: `${Math.min(storage.usedPercent, 100)}%`, "--d": "600ms" }}
+                    />
+                  </div>
+                )}
               </div>
             </dl>
           </div>
@@ -342,7 +417,7 @@ function PropertiesDetailSection({ landlords }) {
         {filtered.map((l) => {
           const isOpen = !!expanded[l.id];
           return (
-            <div key={l.id} className="overflow-hidden rounded-[18px] border border-[#EFE6D6] bg-white">
+            <div key={l.id} className="overflow-hidden rounded-[18px] border border-[#EFE6D6] bg-white transition-shadow duration-300 hover:shadow-[0_10px_24px_rgba(60,10,10,0.10)]">
               <button
                 onClick={() => setExpanded((e) => ({ ...e, [l.id]: !e[l.id] }))}
                 className="flex w-full flex-col gap-2.5 p-4 text-left sm:flex-row sm:items-center sm:justify-between sm:gap-3"
@@ -363,12 +438,14 @@ function PropertiesDetailSection({ landlords }) {
                   <span>Properties: <b className="text-ink-800">{l.totalProperties}</b></span>
                   <span>Rooms: <b className="text-ink-800">{l.totalRooms}</b></span>
                   <span>Stores: <b className="text-ink-800">{l.totalStores}</b></span>
-                  <span className="ml-auto sm:ml-0">{isOpen ? <FaChevronDown size={11} /> : <FaChevronRight size={11} />}</span>
+                  <span className="ml-auto sm:ml-0">
+                    <FaChevronRight size={11} className={`transition-transform duration-300 ${isOpen ? "rotate-90" : ""}`} aria-hidden="true" />
+                  </span>
                 </div>
               </button>
 
               {isOpen && (
-                <div className="divide-y divide-[#F3ECDF] border-t border-[#F3ECDF]">
+                <div className="anim-rise divide-y divide-[#F3ECDF] border-t border-[#F3ECDF]">
                   {l.properties.length === 0 ? (
                     <p className="px-4 py-3 text-xs text-ink-400">No properties yet.</p>
                   ) : (
@@ -413,15 +490,15 @@ function LandlordsSection({ landlords, plans, onCreate, onEdit, onToggleActive, 
   return (
     <div>
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Landlords signed up" value={landlords.length} icon={FaBuilding} />
-        <StatCard label="Active subscriptions" value={activeCount} icon={FaCheckCircle} />
-        <StatCard label="Annual license revenue" value={formatNairaCompact(annualRevenue)} title={formatNaira(annualRevenue)} icon={FaMoneyBillWave} />
-        <StatCard label="Total rooms managed" value={totalRooms} icon={FaFileInvoiceDollar} />
+        <StatCard label="Landlords signed up" count={landlords.length} icon={FaBuilding} delay={0} />
+        <StatCard label="Active subscriptions" count={activeCount} icon={FaCheckCircle} delay={70} />
+        <StatCard label="Annual license revenue" count={annualRevenue} format={formatNairaCompact} title={formatNaira(annualRevenue)} icon={FaMoneyBillWave} delay={140} />
+        <StatCard label="Total rooms managed" count={totalRooms} icon={FaFileInvoiceDollar} delay={210} />
       </div>
 
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
         {plans.map((p) => (
-          <div key={p.id} className="rounded-[18px] border border-[#EFE6D6] bg-white p-4">
+          <div key={p.id} className={planCard}>
             <div className="mb-1.5 flex items-center justify-between">
               <span className="text-sm font-bold text-ink-900">{p.name}</span>
             </div>
@@ -456,10 +533,15 @@ function LandlordsSection({ landlords, plans, onCreate, onEdit, onToggleActive, 
           </thead>
           <tbody className="divide-y divide-[#F3ECDF]">
             {landlords.map((l) => (
-              <tr key={l.id}>
+              <tr key={l.id} className="transition-colors hover:bg-site-cream">
                 <td className="px-4 py-3">
-                  <div className="font-semibold text-ink-800">{l.name}</div>
-                  <div className="text-xs text-ink-400">{l.email}</div>
+                  <div className="flex items-center gap-3">
+                    <Initials name={l.name} />
+                    <div className="min-w-0">
+                      <div className="font-semibold text-ink-800">{l.name}</div>
+                      <div className="text-xs text-ink-400">{l.email}</div>
+                    </div>
+                  </div>
                 </td>
                 <td className="px-4 py-3 text-ink-600">{l.plan?.name || "—"}</td>
                 <td className="px-4 py-3 text-ink-600">{l.totalRooms}</td>
@@ -517,7 +599,7 @@ function StorageUsageCard({ usage }) {
       </div>
       <div className="mb-2 h-2 w-full overflow-hidden rounded-full bg-white">
         <div
-          className={`h-full rounded-full ${d.warning ? "bg-amber-500" : "bg-site-cream0"}`}
+          className={`anim-fill h-full rounded-full ${d.warning ? "bg-amber-500" : "bg-[#1F6B3A]"}`}
           style={{ width: `${Math.min(d.usedPercent, 100)}%` }}
         />
       </div>
@@ -534,8 +616,8 @@ function RevenueSection({ revenue, storageUsage }) {
   return (
     <div>
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-2">
-        <StatCard label="Revenue this month" value={formatNaira(revenue.monthlyRevenue)} icon={FaMoneyBillWave} />
-        <StatCard label="Total revenue (all time)" value={formatNaira(revenue.totalRevenue)} icon={FaFileInvoiceDollar} />
+        <StatCard label="Revenue this month" count={Number(revenue.monthlyRevenue || 0)} format={formatNaira} icon={FaMoneyBillWave} delay={0} />
+        <StatCard label="Total revenue (all time)" count={Number(revenue.totalRevenue || 0)} format={formatNaira} icon={FaFileInvoiceDollar} delay={80} />
       </div>
       <div className="mb-6 rounded-[18px] border border-[#EFE6D6] bg-white p-5">
         <h3 className="mb-3 text-sm font-bold text-ink-900">Monthly Revenue (last 12 months)</h3>
@@ -572,7 +654,7 @@ function PlansSection({ plans, onEdit, onCreate }) {
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {plans.map((p) => (
-          <div key={p.id} className="rounded-[18px] border border-[#EFE6D6] bg-white p-4">
+          <div key={p.id} className={planCard}>
             <div className="mb-1.5 flex items-center justify-between">
               <span className="text-sm font-bold text-ink-900">{p.name}</span>
               <button onClick={() => onEdit(p)} className="text-ink-400 hover:text-brand-700"><FaEdit size={13} /></button>
@@ -632,17 +714,21 @@ function ActivityLogsSection({ logs, landlords, roleFilter, setRoleFilter, landl
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F3ECDF]">
-              {logs.map((log) => (
-                <tr key={log.id}>
+              {logs.map((log, i) => (
+                <tr key={log.id} className="anim-fade transition-colors hover:bg-site-cream" style={{ "--d": `${Math.min(i, 12) * 35}ms` }}>
                   <td className="px-4 py-3 text-ink-600">{new Date(log.createdAt).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })}</td>
                   <td className="px-4 py-3 text-ink-800">{log.userName || `Unknown (${log.attemptedEmail || "no email"})`}</td>
                   <td className="px-4 py-3"><Badge tone="bg-[#EEEAE3] text-[#4A443D]">{log.userRole}</Badge></td>
                   <td className="px-4 py-3 text-ink-600">{log.landlord?.name || "—"}</td>
                   <td className="px-4 py-3">
                     {log.action === "LOGIN_SUCCESS" ? (
-                      <span className="font-semibold text-green-600">✓ Login successful</span>
+                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#E3F2E7] px-2.5 py-1 text-xs font-semibold text-[#1F6B3A]">
+                        <FaCheckCircle size={11} aria-hidden="true" /> Login successful
+                      </span>
                     ) : (
-                      <span className="font-semibold text-red-600">✗ Failed login attempt</span>
+                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#FBE6E6] px-2.5 py-1 text-xs font-semibold text-[#8A1C1C]">
+                        <FaExclamationTriangle size={11} aria-hidden="true" /> Failed login attempt
+                      </span>
                     )}
                   </td>
                   <td className="px-4 py-3 font-mono text-xs text-ink-500">{log.ipAddress || "—"}</td>
@@ -679,7 +765,7 @@ function TransactionsSection({ transactions }) {
             </thead>
             <tbody className="divide-y divide-[#F3ECDF]">
               {transactions.map((t) => (
-                <tr key={t.id}>
+                <tr key={t.id} className="transition-colors hover:bg-site-cream">
                   <td className="px-4 py-3">
                     <div className="font-semibold text-ink-800">{t.landlord.name}</div>
                     <div className="text-xs text-ink-400">{t.landlord.email}</div>
@@ -851,11 +937,13 @@ export default function AdminDashboard() {
               key={s.key}
               onClick={() => setSection(s.key)}
               aria-current={section === s.key ? "page" : undefined}
-              className={`flex min-h-[44px] shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl px-3.5 text-left text-[15px] transition ${adminRing} ${
-                section === s.key ? "bg-[#431010] font-semibold text-white" : "font-medium hover:bg-[#431010]"
+              className={`relative flex min-h-[44px] shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl px-3.5 text-left text-[15px] transition-all duration-200 ${adminRing} ${
+                section === s.key
+                  ? "bg-[#431010] font-semibold text-white lg:before:absolute lg:before:bottom-2.5 lg:before:left-0 lg:before:top-2.5 lg:before:w-1 lg:before:rounded-full lg:before:bg-gold-500"
+                  : "font-medium hover:bg-[#431010] motion-safe:lg:hover:translate-x-1"
               }`}
             >
-              <s.icon size={13} aria-hidden="true" /> {s.label}
+              <s.icon size={13} aria-hidden="true" className={section === s.key ? "text-gold-400" : ""} /> {s.label}
             </button>
           ))}
         </nav>
@@ -870,13 +958,27 @@ export default function AdminDashboard() {
       </aside>
 
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-7 sm:py-7">
-        <p className="m-0 text-sm text-site-muted">Super admin</p>
-        <h1 className="m-0 mb-6 mt-0.5 font-display text-[30px] font-bold sm:text-[34px]">
-          {section === "overview" ? "Platform overview" : SECTIONS.find((s) => s.key === section)?.label}
-        </h1>
+        <div className="anim-fade mb-6 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="m-0 flex items-center gap-2 text-sm text-site-muted">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F6E7BC] px-2.5 py-0.5 text-xs font-bold text-brand-700">
+                <FaCrown size={10} aria-hidden="true" /> Super admin
+              </span>
+              {greetingNow()}, {user.fullName?.split(" ")[0]}
+            </p>
+            <h1 className="m-0 mt-1.5 font-display text-[30px] font-bold sm:text-[34px]">
+              {section === "overview" ? "Platform overview" : SECTIONS.find((s) => s.key === section)?.label}
+            </h1>
+          </div>
+          <span className="text-sm font-semibold text-site-muted">
+            {new Date().toLocaleDateString("en-NG", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Lagos" })}
+          </span>
+        </div>
 
         {error && <div className="mb-4 rounded-xl bg-[#FBE6E6] px-4 py-3 text-sm font-medium text-[#8A1C1C]">{error}</div>}
 
+        {/* Re-keyed per section so each switch glides in. */}
+        <div key={section} className="anim-rise">
         {section === "overview" && landlords && (
           <OverviewSection
             landlords={landlords}
@@ -924,6 +1026,7 @@ export default function AdminDashboard() {
         {section === "revenue" && <RevenueSection revenue={revenue} storageUsage={storageUsage} />}
         {section === "plans" && <PlansSection plans={plans} onEdit={(p) => setPlanModal({ mode: "edit", plan: p })} onCreate={() => setPlanModal({ mode: "create", plan: { name: "", roomLimit: "", price: "" } })} />}
         {section === "transactions" && transactions && <TransactionsSection transactions={transactions} />}
+        </div>
       </main>
 
       <Modal open={!!landlordModal} title={landlordModal?.mode === "create" ? "Add Landlord" : "Edit Landlord"} onClose={() => setLandlordModal(null)}>
