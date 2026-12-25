@@ -16,5 +16,10 @@
       "source": "/(.*)",
       "destination": "/api/index.js"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "cloudflare": false
+    }
+  }
 }
