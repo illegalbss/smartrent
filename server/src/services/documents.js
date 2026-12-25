@@ -832,11 +832,13 @@ function financialFigures(tenant, year, month) {
     label: name.slice(0, 3),
     total: inYear.filter((p) => p.status !== "OWING" && lagosParts(p.datePaid).month === i).reduce((s, p) => s + Number(p.amount), 0),
   }));
+  const expected = all ? annual : annual / 12;
   return {
-    expected: all ? annual : annual / 12,
+    expected,
+    stillToCollect: Math.max(0, expected - collected, owing),
     collected,
     owing,
-    rate: collected + owing > 0 ? Math.round((collected / (collected + owing)) * 1000) / 10 : 0,
+    rate: expected > 0 ? Math.min(100, Math.round((collected / expected) * 1000) / 10) : collected + owing > 0 ? Math.round((collected / (collected + owing)) * 1000) / 10 : 0,
     byStatus,
     monthly,
     payments: [...inScope].sort((a, b) => new Date(a.datePaid) - new Date(b.datePaid)),
@@ -880,7 +882,7 @@ function renderFinancialReport({ tenant, landlord, year, month }) {
   const tiles = [
     ["Total expected", money(f.expected), C.text, false],
     ["Total collected", money(f.collected), C.green, false],
-    ["Outstanding", money(f.owing), f.owing > 0 ? C.red : C.text, false],
+    ["Still to collect", money(f.stillToCollect), f.stillToCollect > 0 ? C.red : C.text, false],
     ["Collection rate", `${f.rate}%`, "#FFFFFF", true],
   ];
   const tw = (CONTENT_W - 30) / 4;

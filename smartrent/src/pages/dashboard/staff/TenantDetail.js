@@ -27,8 +27,7 @@ import {
 } from "react-icons/fa";
 import { whatsappUrl, loginLinkMessage } from "../../../utils/whatsapp";
 import DashboardShell from "../../../components/dashboard/DashboardShell";
-import { Card, Badge, Avatar, StatCard, formatDate, formatNaira, formatNairaCompact } from "../../../components/dashboard/UiKit";
-import { IncomeOverviewChart, MonthlyCollectionsChart, PaymentStatusChart } from "../../../components/dashboard/FinanceCharts";
+import { Card, Badge, Avatar, formatDate, formatNaira, formatNairaCompact } from "../../../components/dashboard/UiKit";
 import Modal from "../../../components/Modal";
 import ConfirmDialog from "../../../components/ConfirmDialog";
 import ConfirmPaymentSheet from "../../../components/payments/ConfirmPaymentSheet";
@@ -644,11 +643,13 @@ function computeYearlyReport(payments, year, room, month) {
     return { month: label, total };
   });
 
+  const stillToCollect = Math.max(0, totalExpected - totalCollected, totalOwing);
   return {
     totalExpected,
     totalCollected,
     totalOwing,
-    collectionRate: totalCollected + totalOwing > 0 ? Math.round((totalCollected / (totalCollected + totalOwing)) * 1000) / 10 : 0,
+    stillToCollect,
+    collectionRate: totalExpected > 0 ? Math.min(100, Math.round((totalCollected / totalExpected) * 1000) / 10) : totalCollected + totalOwing > 0 ? Math.round((totalCollected / (totalCollected + totalOwing)) * 1000) / 10 : 0,
     byStatus,
     monthlySeries,
   };
@@ -677,22 +678,38 @@ function FinancialReportsTab({ tenant }) {
 
   const report = computeYearlyReport(tenant.payments, year, tenant.room, month);
 
+  const rate = report.collectionRate;
+  const maxMonth = Math.max(1, ...report.monthlySeries.map((m) => m.total));
+  const thisMonth = new Date().getFullYear() === year ? new Date().getMonth() : 11;
+  let running = 0;
+  const cumulative = report.monthlySeries.map((m) => (running += m.total));
+  const yearTarget = report.totalExpected * (month === "ALL" ? 1 : 12);
+  const statusRows = [
+    { key: "PAID", label: "Paid", color: "#1F6B3A" },
+    { key: "PARTIAL", label: "Part-paid", color: "#D4A017" },
+    { key: "OWING", label: "Owing", color: "#8A1C1C" },
+  ];
+  const statusTotal = statusRows.reduce((n, r) => n + report.byStatus[r.key].count, 0);
+  const selectCls = "w-full rounded-xl border border-ink-200 bg-white px-3 py-2.5 text-sm font-semibold text-ink-700 outline-none focus:border-brand-500";
+  const panelCls = "anim-rise overflow-hidden rounded-[22px] border border-[#EFE6D6] bg-white shadow-[0_10px_30px_rgba(60,10,10,0.06)]";
+
   return (
-    <div className="space-y-5">
-      <Card>
-        <div className="flex flex-wrap items-end gap-3">
-          <div>
-            <label className="mb-1 block text-xs font-semibold uppercase text-ink-400">Year</label>
-            <select value={year} onChange={(e) => setYear(Number(e.target.value))} className="rounded-xl border border-ink-200 bg-white px-3 py-2 text-sm font-semibold text-ink-700 outline-none focus:border-brand-500">
+    <div className="space-y-4">
+      {/* Period picker */}
+      <div className={`${panelCls} p-4 sm:p-5`}>
+        <div className="grid grid-cols-2 gap-3 sm:flex sm:items-end">
+          <div className="sm:w-32">
+            <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-400">Year</label>
+            <select value={year} onChange={(e) => setYear(Number(e.target.value))} className={selectCls}>
               {years.map((y) => (
                 <option key={y} value={y}>{y}</option>
               ))}
             </select>
           </div>
-          <div>
-            <label className="mb-1 block text-xs font-semibold uppercase text-ink-400">Month</label>
-            <select value={month} onChange={(e) => setMonth(e.target.value)} className="rounded-xl border border-ink-200 bg-white px-3 py-2 text-sm font-semibold text-ink-700 outline-none focus:border-brand-500">
-              <option value="ALL">All Months</option>
+          <div className="sm:w-44">
+            <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-400">Month</label>
+            <select value={month} onChange={(e) => setMonth(e.target.value)} className={selectCls}>
+              <option value="ALL">All months</option>
               {MONTHS.map((m, i) => (
                 <option key={m} value={i}>{m}</option>
               ))}
@@ -706,25 +723,147 @@ function FinancialReportsTab({ tenant }) {
                 load: () => paymentsApi.financialReportFile(tenant.id, year, month),
               })
             }
-            className="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 px-5 py-2 text-sm font-bold text-white hover:bg-brand-800"
+            className="col-span-2 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-brand-700 px-5 text-sm font-bold text-white hover:bg-brand-800 sm:ml-auto"
           >
-            <FaFileInvoiceDollar size={12} aria-hidden="true" /> Generate Report
+            <FaFileInvoiceDollar size={13} aria-hidden="true" /> Generate report (PDF)
           </button>
         </div>
-      </Card>
-
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <StatCard label="Total Expected" value={formatNairaCompact(report.totalExpected)} title={formatNaira(report.totalExpected)} icon={FaHome} />
-        <StatCard label="Total Collected" value={formatNairaCompact(report.totalCollected)} title={formatNaira(report.totalCollected)} icon={FaCheckCircle} />
-        <StatCard label="Outstanding" value={formatNairaCompact(report.totalOwing)} title={formatNaira(report.totalOwing)} icon={FaMoneyBillWave} />
-        <StatCard label="Collection Rate" value={`${report.collectionRate}%`} icon={FaFileInvoiceDollar} />
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <MonthlyCollectionsChart series={report.monthlySeries} />
-        <PaymentStatusChart byStatus={report.byStatus} />
+      {/* Summary card */}
+      <div className={panelCls} style={{ "--d": "60ms" }}>
+        <div className="bg-gradient-to-r from-brand-700 to-[#4A0F0F] px-5 py-4 text-white sm:px-6">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F3D9A0]">Financial report</div>
+              <div className="truncate font-display text-lg font-bold">{reportPeriod}</div>
+            </div>
+            <div className="text-right">
+              <div className="font-display text-2xl font-bold leading-none text-gold-300">{rate}%</div>
+              <div className="text-[11px] text-[#F3D9A0]">collected</div>
+            </div>
+          </div>
+          <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/15">
+            <div className="anim-fill h-full rounded-full bg-gradient-to-r from-gold-300 to-gold-500" style={{ width: `${rate}%` }} />
+          </div>
+        </div>
+        <dl className="m-0 grid grid-cols-2 lg:grid-cols-4">
+          {[
+            { icon: FaHome, label: "Expected", value: report.totalExpected, sub: month === "ALL" ? "Rent for the year" : "Rent for the month" },
+            { icon: FaCheckCircle, label: "Collected", value: report.totalCollected, sub: "Paid & part-paid", tone: "text-[#1F6B3A]" },
+            { icon: FaMoneyBillWave, label: "To collect", value: report.stillToCollect, sub: report.stillToCollect > 0 ? "Not paid yet" : "All collected", tone: report.stillToCollect > 0 ? "text-[#8A1C1C]" : "text-[#1F6B3A]" },
+            { icon: FaReceipt, label: "Payments", value: null, count: statusTotal, sub: statusTotal === 1 ? "payment recorded" : "payments recorded" },
+          ].map((f, i) => (
+            <div
+              key={f.label}
+              className={`min-w-0 border-[#F3ECDF] px-4 py-4 sm:px-6 ${i % 2 === 0 ? "border-r" : ""} ${i < 2 ? "border-b lg:border-b-0" : ""} lg:border-r lg:last:border-r-0`}
+            >
+              <dt className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wide text-ink-400">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F6E7BC] text-brand-700">
+                  <f.icon size={12} aria-hidden="true" />
+                </span>
+                <span className="truncate">{f.label}</span>
+              </dt>
+              <dd className="m-0 mt-2">
+                <div className={`break-words font-display text-[17px] font-bold leading-tight text-ink-900 sm:text-xl ${f.tone || ""}`}>
+                  {f.value === null ? f.count : formatNaira(f.value)}
+                </div>
+                <div className="mt-0.5 truncate text-xs text-ink-500">{f.sub}</div>
+              </dd>
+            </div>
+          ))}
+        </dl>
       </div>
-      <IncomeOverviewChart series={report.monthlySeries} className="" />
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        {/* Month by month */}
+        <div className={`${panelCls} p-5 lg:col-span-2`} style={{ "--d": "120ms" }}>
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="m-0 font-display text-lg font-bold text-ink-900">Month by month</h3>
+            <span className="text-xs text-ink-500">{year}</span>
+          </div>
+          <div className="mt-4 flex h-40 items-end gap-1.5 sm:gap-2" role="img" aria-label={`Rent collected each month of ${year}`}>
+            {report.monthlySeries.map((m, i) => {
+              const h = m.total > 0 ? Math.max(6, (m.total / maxMonth) * 100) : 0;
+              const picked = month !== "ALL" && Number(month) === i;
+              return (
+                <div key={m.month} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1" title={`${m.month}: ${formatNaira(m.total)}`}>
+                  {m.total > 0 && <span className="hidden text-[10px] font-semibold text-ink-500 sm:block">{formatNairaCompact(m.total)}</span>}
+                  <div className="relative w-full flex-1">
+                    <div className="absolute inset-x-0 bottom-0 rounded-t-md bg-[#F6EFE2]" style={{ height: "100%" }} />
+                    <div
+                      className={`anim-grow absolute inset-x-0 bottom-0 rounded-t-md ${picked ? "bg-brand-700" : i === thisMonth ? "bg-gold-500" : "bg-[#E6C26A]"}`}
+                      style={{ height: `${h}%`, "--d": `${i * 40}ms` }}
+                    />
+                  </div>
+                  <span className={`text-[10px] font-semibold ${picked || i === thisMonth ? "text-brand-700" : "text-ink-400"}`}>{m.month.slice(0, 1)}<span className="hidden sm:inline">{m.month.slice(1)}</span></span>
+                </div>
+              );
+            })}
+          </div>
+          {/* The same months as a list, so amounts are readable on a phone. */}
+          <ul className="m-0 mt-4 list-none divide-y divide-[#F3ECDF] border-t border-[#F3ECDF] p-0 text-sm">
+            {report.monthlySeries
+              .map((m, i) => ({ ...m, i }))
+              .filter((m) => m.total > 0)
+              .map((m) => (
+                <li key={m.month} className="flex items-center justify-between py-2">
+                  <span className="text-ink-600">{MONTHS[m.i]}</span>
+                  <span className="font-semibold text-ink-900">{formatNaira(m.total)}</span>
+                </li>
+              ))}
+            {report.monthlySeries.every((m) => m.total === 0) && <li className="py-3 text-ink-500">No rent collected in {year}.</li>}
+          </ul>
+        </div>
+
+        <div className="space-y-4">
+          {/* Payment status */}
+          <div className={`${panelCls} p-5`} style={{ "--d": "180ms" }}>
+            <h3 className="m-0 font-display text-lg font-bold text-ink-900">Payment status</h3>
+            {statusTotal === 0 ? (
+              <p className="mb-0 mt-2 text-sm text-ink-500">No payments recorded for {reportPeriod}.</p>
+            ) : (
+              <>
+                <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-[#F1E8D8]">
+                  {statusRows.map((r) =>
+                    report.byStatus[r.key].count ? (
+                      <div key={r.key} className="anim-fill h-full" style={{ width: `${(report.byStatus[r.key].count / statusTotal) * 100}%`, backgroundColor: r.color }} />
+                    ) : null
+                  )}
+                </div>
+                <ul className="m-0 mt-3 list-none space-y-2 p-0 text-sm">
+                  {statusRows.map((r) => (
+                    <li key={r.key} className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2 text-ink-600">
+                        <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: r.color }} />
+                        {r.label}
+                      </span>
+                      <span className="text-right">
+                        <span className="font-semibold text-ink-900">{report.byStatus[r.key].count}</span>
+                        <span className="text-ink-400"> · {formatNaira(report.byStatus[r.key].total)}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+
+          {/* Running total for the year */}
+          <div className={`${panelCls} p-5`} style={{ "--d": "240ms" }}>
+            <h3 className="m-0 font-display text-lg font-bold text-ink-900">Year so far</h3>
+            <p className="mb-0 mt-1 text-xs text-ink-500">Total collected in {year}, against a year&apos;s rent</p>
+            <div className="mt-3 font-display text-2xl font-bold text-ink-900">{formatNaira(cumulative[11])}</div>
+            <div className="text-xs text-ink-500">of {formatNaira(yearTarget)}</div>
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#F1E8D8]">
+              <div
+                className="anim-fill h-full rounded-full bg-gradient-to-r from-gold-500 to-brand-700"
+                style={{ width: `${yearTarget > 0 ? Math.min(100, (cumulative[11] / yearTarget) * 100) : 0}%` }}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
