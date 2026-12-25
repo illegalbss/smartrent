@@ -29,6 +29,8 @@ function toTableRow(tenant) {
       ? {
           id: tenant.room.id,
           roomNumber: tenant.room.roomNumber,
+          propertyId: tenant.room.propertyId,
+          rentAmount: tenant.room.rentAmount,
           propertyName: tenant.room.property.name,
           propertyType: tenant.room.property.propertyType,
         }

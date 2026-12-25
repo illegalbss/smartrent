@@ -88,7 +88,7 @@ async function getProfile(req, res, next) {
     const tenant = await prisma.tenant.findUnique({
       where: { id: req.auth.id },
       include: {
-        room: { include: { property: { select: { name: true, address: true, ownershipType: true } } } },
+        room: { include: { property: { select: { name: true, address: true, ownershipType: true, propertyType: true } } } },
         payments: { orderBy: { datePaid: "desc" } },
       },
     });

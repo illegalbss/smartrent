@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { FaArrowRight, FaCheckCircle, FaCreditCard, FaUniversity, FaMobileAlt, FaEnvelope } from "react-icons/fa";
+import { FaCheckCircle, FaCreditCard, FaUniversity, FaMobileAlt, FaEnvelope, FaBuilding, FaReceipt, FaTools, FaBullhorn, FaComments, FaBook, FaMapMarkerAlt } from "react-icons/fa";
 import DashboardShell from "../../../components/dashboard/DashboardShell";
 import { Badge, formatDate, formatNaira } from "../../../components/dashboard/UiKit";
 import Modal from "../../../components/Modal";
@@ -22,8 +22,7 @@ const PAY_STATUS = { PAID: { tone: "green", label: "Paid" }, PARTIAL: { tone: "a
 const ring = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500";
 const panel = "rounded-[18px] border border-[#EFE6D6] bg-white p-5";
 
-function BalanceCard({ ps, rentFrequency }) {
-  const outstanding = Number(ps?.outstanding || 0);
+function dueInfo(ps) {
   let chip = { tone: "green", label: "Up to date" };
   let line = ps?.nextDueDate ? `Next rent due ${formatDate(ps.nextDueDate)}` : "No rent due yet";
   if (ps?.isOverdue) {
@@ -32,19 +31,103 @@ function BalanceCard({ ps, rentFrequency }) {
   } else if (ps?.daysUntilDue === 0) {
     chip = { tone: "amber", label: "Due today" };
     line = `Due today, ${formatDate(ps.nextDueDate)}`;
-  } else if (ps?.daysUntilDue !== null && ps?.daysUntilDue <= 14) {
+  } else if (ps?.daysUntilDue !== null && ps?.daysUntilDue !== undefined && ps.daysUntilDue <= 14) {
     chip = { tone: "amber", label: "Due soon" };
     line = `Due in ${ps.daysUntilDue} day${ps.daysUntilDue === 1 ? "" : "s"}, on ${formatDate(ps.nextDueDate)}`;
   }
+  return { chip, line };
+}
+
+// Property first: where they live, then what they owe.
+function TenancyHero({ profile, firstName }) {
+  const ps = profile.paymentStatus;
+  const outstanding = Number(ps?.outstanding || 0);
+  const { chip, line } = dueInfo(ps);
+  const room = profile.room;
+  const isStore = room.unitType === "COMMERCIAL";
   return (
-    <div className="relative mx-3 -mt-12 rounded-[18px] bg-white p-5 shadow-[0_6px_20px_rgba(60,10,10,0.14)] sm:mx-4">
-      <div className="text-[13px] text-site-muted">{outstanding > 0 ? "Balance due" : "Balance"}</div>
-      <div className="mt-0.5 font-display text-[38px] font-bold leading-tight">{formatNaira(outstanding)}</div>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <Badge tone={chip.tone}>{chip.label}</Badge>
-        <span className="text-[13px] text-site-muted">{line}</span>
+    <div className="anim-rise overflow-hidden rounded-[22px] shadow-[0_10px_30px_rgba(60,10,10,0.16)]" style={{ "--d": "0ms" }}>
+      <div className="relative bg-gradient-to-br from-brand-700 via-[#6E1F1F] to-[#3E0B0B] px-5 pb-6 pt-5 text-white sm:px-7">
+        <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-gold-500/15" aria-hidden="true" />
+        <div className="text-[13px] text-[#F3D9A0]">Hello, {firstName}</div>
+        <div className="mt-2 flex items-start gap-3">
+          <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gold-500 text-brand-700">
+            <FaBuilding size={18} aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <div className="font-display text-[22px] font-bold leading-tight sm:text-[26px]">{room.property.name}</div>
+            <div className="mt-0.5 flex items-start gap-1.5 text-[13px] text-[#EBD9D9]">
+              <FaMapMarkerAlt size={11} className="mt-[3px] shrink-0" aria-hidden="true" />
+              <span className="line-clamp-2">{room.property.address}</span>
+            </div>
+            <div className="mt-2 inline-flex rounded-full bg-white/10 px-3 py-1 text-xs font-semibold ring-1 ring-white/20">
+              {isStore ? "Shop" : "Room"} {room.roomNumber} · {formatNaira(room.rentAmount)} per {FREQUENCY_LABEL[room.rentFrequency || "YEARLY"]}
+            </div>
+          </div>
+        </div>
       </div>
-      <div className="mt-1 text-xs text-site-muted">Rent is charged per {FREQUENCY_LABEL[rentFrequency || "YEARLY"]}.</div>
+      <div className="bg-white px-5 py-5 sm:px-7">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <div className="text-[13px] text-site-muted">{outstanding > 0 ? "Balance due" : "Balance"}</div>
+            <div className={`font-display text-[38px] font-bold leading-none ${outstanding > 0 ? "text-[#8A1C1C]" : "text-[#1F6B3A]"}`}>{formatNaira(outstanding)}</div>
+          </div>
+          <Badge tone={chip.tone}>{chip.label}</Badge>
+        </div>
+        <div className="mt-2 text-[13px] text-site-muted">{line}</div>
+        <LeaseBar start={profile.dateCommencement} end={profile.dateExpiration} />
+      </div>
+    </div>
+  );
+}
+
+// How far through the lease they are.
+function LeaseBar({ start, end }) {
+  if (!start || !end) return null;
+  const s0 = new Date(start).getTime();
+  const e0 = new Date(end).getTime();
+  if (!(e0 > s0)) return null;
+  const now = Date.now();
+  const pct = Math.min(100, Math.max(0, ((now - s0) / (e0 - s0)) * 100));
+  const daysLeft = Math.ceil((e0 - now) / 86400000);
+  return (
+    <div className="mt-4">
+      <div className="flex justify-between text-[11px] font-semibold uppercase tracking-wide text-site-muted">
+        <span>Lease {formatDate(start)}</span>
+        <span>{formatDate(end)}</span>
+      </div>
+      <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#F1E8D8]">
+        <div className="anim-grow h-full rounded-full bg-gradient-to-r from-gold-500 to-brand-700" style={{ width: `${pct}%` }} />
+      </div>
+      <div className="mt-1 text-xs text-site-muted">
+        {daysLeft > 0 ? `${daysLeft} day${daysLeft === 1 ? "" : "s"} left on your lease` : "Your lease has ended — talk to your landlord about renewal."}
+      </div>
+    </div>
+  );
+}
+
+const QUICK = [
+  { to: "/dashboard/tenant/payments", label: "Receipts", icon: FaReceipt },
+  { to: "/dashboard/tenant/maintenance", label: "Repairs", icon: FaTools },
+  { to: "/dashboard/tenant/notices", label: "Notices", icon: FaBullhorn },
+  { to: "/dashboard/tenant/complaints", label: "Messages", icon: FaComments },
+  { to: "/dashboard/tenant/house-rules", label: "House rules", icon: FaBook },
+];
+function QuickActions() {
+  return (
+    <div className="anim-rise grid grid-cols-5 gap-2 sm:gap-3" style={{ "--d": "80ms" }}>
+      {QUICK.map((q) => (
+        <Link
+          key={q.to}
+          to={q.to}
+          className={`flex flex-col items-center gap-1.5 rounded-2xl border border-[#EFE6D6] bg-white px-1 py-3 text-center transition hover:border-brand-300 motion-safe:hover:-translate-y-0.5 ${ring}`}
+        >
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F6E7BC] text-brand-700">
+            <q.icon size={15} aria-hidden="true" />
+          </span>
+          <span className="text-[11px] font-semibold leading-tight text-site-text sm:text-xs">{q.label}</span>
+        </Link>
+      ))}
     </div>
   );
 }
@@ -239,7 +322,6 @@ export default function TenantDashboard() {
   }
 
   const firstName = user.fullName?.split(" ")[0];
-  const unit = profile?.room ? `${profile.room.property.name} · ${profile.room.roomNumber}` : null;
 
   return (
     <DashboardShell navItems={TENANT_NAV} title={`Hello, ${firstName}`} subtitle="Your tenancy at a glance">
@@ -277,16 +359,10 @@ export default function TenantDashboard() {
 
           {profile.room && (
             <>
-              {/* Header + balance, as in the tenant design. */}
-              <div>
-                <div className="rounded-[18px] bg-brand-700 px-5 pb-16 pt-5 text-white">
-                  <div className="text-[13px] text-[#F3D9A0]">Hello, {firstName}</div>
-                  <div className="text-sm">{unit}</div>
-                </div>
-                <BalanceCard ps={profile.paymentStatus} rentFrequency={profile.room.rentFrequency} />
-              </div>
+              <TenancyHero profile={profile} firstName={firstName} />
+              <QuickActions />
 
-              <div className={panel}>
+              <div className={`${panel} anim-rise`} style={{ "--d": "140ms" }}>
                 <h2 className="m-0 font-display text-lg font-bold">How to pay</h2>
                 <p className="m-0 mt-1 text-[13px] text-site-muted">
                   {profile.onlinePaymentsAvailable
@@ -307,9 +383,9 @@ export default function TenantDashboard() {
                 <ReportPayment />
               </div>
 
-              <div className={panel}>
+              <div className={`${panel} anim-rise`} style={{ "--d": "200ms" }}>
                 <div className="flex items-center justify-between gap-3">
-                  <h2 className="m-0 font-display text-lg font-bold">Your receipts</h2>
+                  <h2 className="m-0 font-display text-lg font-bold">Recent payments</h2>
                   <Link to="/dashboard/tenant/payments" className={`text-sm font-semibold text-brand-700 hover:underline ${ring}`}>
                     See all
                   </Link>
@@ -324,6 +400,9 @@ export default function TenantDashboard() {
                       const s = PAY_STATUS[p.status] || { tone: "ink", label: p.status };
                       return (
                         <li key={p.id} className="flex items-center gap-3 border-t border-[#F3ECDF] py-3 first:border-t-0">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E3F2E7] text-[#1F6B3A]">
+                            <FaReceipt size={13} aria-hidden="true" />
+                          </span>
                           <div className="min-w-0 flex-grow">
                             <div className="text-sm font-semibold">Paid {formatDate(p.datePaid)}</div>
                             <div className="text-xs text-site-muted">
@@ -338,7 +417,7 @@ export default function TenantDashboard() {
                 )}
               </div>
 
-              <div className={panel}>
+              <div className={`${panel} anim-rise`} style={{ "--d": "260ms" }}>
                 <h2 className="m-0 font-display text-lg font-bold">Your tenancy</h2>
                 <dl className="m-0 mt-3 grid grid-cols-1 gap-x-6 gap-y-2.5 text-sm sm:grid-cols-2">
                   {[
@@ -359,21 +438,6 @@ export default function TenantDashboard() {
               </div>
             </>
           )}
-
-          <div className="flex flex-wrap gap-3">
-            <Link
-              to="/dashboard/tenant/payments"
-              className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-brand-700 px-5 text-sm font-bold text-white transition hover:bg-brand-800 ${ring}`}
-            >
-              View Payment History <FaArrowRight size={12} aria-hidden="true" />
-            </Link>
-            <Link
-              to="/dashboard/tenant/complaints"
-              className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-site-border bg-white px-5 text-sm font-bold text-site-text transition hover:border-brand-300 ${ring}`}
-            >
-              Raise a Complaint <FaArrowRight size={12} aria-hidden="true" />
-            </Link>
-          </div>
 
           <p className="text-xs text-site-muted">
             Tenancy documents (agreement, ID, referee form) are managed by your Landlord/Secretary and are not viewable from your account.
