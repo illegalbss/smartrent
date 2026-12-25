@@ -917,7 +917,9 @@ export default function AdminDashboard() {
   return (
     <div className="flex min-h-screen flex-col bg-site-cream text-site-text lg:flex-row">
       {/* Phones: a top bar with a scrollable row of sections. lg+: deep-maroon sidebar. */}
-      <aside className="shrink-0 bg-site-deep px-4 py-4 text-[#E8DADA] lg:w-60 lg:px-4 lg:py-6">
+      {/* Stays put while the page scrolls: a pinned top bar on phones, a
+          full-height sidebar on computers (scrolls inside itself if needed). */}
+      <aside className="sticky top-0 z-30 shrink-0 bg-site-deep px-4 py-4 text-[#E8DADA] shadow-[0_6px_18px_rgba(0,0,0,0.18)] lg:flex lg:h-screen lg:w-60 lg:flex-col lg:overflow-y-auto lg:px-4 lg:py-6 lg:shadow-none">
         <div className="flex items-center justify-between gap-3 lg:block">
           <div className="flex items-center gap-2.5 px-2 text-white lg:pb-5">
             <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
@@ -947,7 +949,7 @@ export default function AdminDashboard() {
             </button>
           ))}
         </nav>
-        <div className="mt-8 hidden border-t border-white/10 pt-4 lg:block">
+        <div className="mt-8 hidden border-t border-white/10 pt-4 lg:mt-auto lg:block">
           <p className="m-0 flex items-center gap-2 px-3 text-xs text-[#F3D9A0]">
             <FaCrown size={11} aria-hidden="true" /> {user.fullName}
           </p>
