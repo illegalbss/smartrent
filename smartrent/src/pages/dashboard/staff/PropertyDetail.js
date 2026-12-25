@@ -452,7 +452,7 @@ export default function PropertyDetail() {
               <p className="text-sm text-ink-400">No {occupantWord.toLowerCase()}s assigned to this property yet.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[720px] text-left text-sm">
+                <table className="stack-sm w-full sm:min-w-[720px] text-left text-sm">
                   <thead className="border-b border-ink-100 text-[11px] font-bold uppercase tracking-wide text-ink-400">
                     <tr>
                       <th className="whitespace-nowrap py-2.5 pr-4">{occupantWord}</th>
@@ -510,7 +510,7 @@ export default function PropertyDetail() {
               <p className="text-sm text-ink-400">No complaints raised for this property.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[560px] text-left text-sm">
+                <table className="stack-sm w-full sm:min-w-[560px] text-left text-sm">
                   <thead className="border-b border-ink-100 text-xs font-bold uppercase text-ink-400">
                     <tr>
                       <th className="py-2 pr-4">Complaint</th>

@@ -144,3 +144,76 @@ code {
     transform: none;
   }
 }
+
+/* Phones: tables marked .stack-sm become one card per row — no sideways
+   swiping. Column names come from data-label (utils/stackTables.js). */
+@media (max-width: 639px) {
+  table.stack-sm {
+    min-width: 0 !important;
+    border-collapse: separate;
+  }
+  table.stack-sm thead {
+    display: none;
+  }
+  table.stack-sm,
+  table.stack-sm tbody {
+    display: block;
+    width: 100%;
+  }
+  table.stack-sm tr {
+    display: block;
+    margin: 0 0 10px;
+    padding: 6px 12px;
+    border: 1px solid #efe6d6 !important;
+    border-radius: 14px;
+    background: #fff;
+  }
+  table.stack-sm tr:last-child {
+    margin-bottom: 0;
+  }
+  table.stack-sm td:not(.hidden) {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding: 7px 0 !important;
+    border: 0 !important;
+    border-bottom: 1px solid #f3ecdf !important;
+    text-align: right;
+    white-space: normal !important;
+    max-width: none !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+  }
+  table.stack-sm td:not(.hidden):last-child {
+    border-bottom: 0 !important;
+  }
+  table.stack-sm td::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    max-width: 45%;
+    text-align: left;
+    font-size: 12px;
+    font-weight: 600;
+    color: #7a6e62;
+  }
+  table.stack-sm td[data-label=""]::before,
+  table.stack-sm td[colspan]::before {
+    display: none;
+  }
+  table.stack-sm td[colspan] {
+    justify-content: center;
+    text-align: center;
+  }
+  table.stack-sm td > * {
+    min-width: 0;
+  }
+}
+
+/* Safety net: nothing should make a page wider than the screen. "clip"
+   (unlike "hidden") keeps sticky menus working. */
+html,
+body {
+  overflow-x: clip;
+}

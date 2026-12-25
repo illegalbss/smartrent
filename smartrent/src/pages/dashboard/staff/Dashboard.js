@@ -267,7 +267,7 @@ function PropertiesOverview({ properties }) {
         <p className="px-6 pt-4 text-sm text-site-muted">No properties yet.</p>
       ) : (
         <div className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-[620px] border-collapse text-sm">
+          <table className="stack-sm w-full sm:min-w-[620px] border-collapse text-sm">
             <thead>
               <tr className="bg-site-cream text-left text-[13px] text-site-muted">
                 <th className="px-5 py-2.5 font-semibold sm:px-6">Property Name</th>

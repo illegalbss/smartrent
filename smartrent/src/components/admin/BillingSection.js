@@ -296,7 +296,7 @@ export default function BillingSection({ landlordCount, onChanged }) {
           {landlordCount ? ` · ${landlordCount} landlords on RentaFlow` : ""}
         </p>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-sm">
+          <table className="stack-sm w-full sm:min-w-[640px] text-left text-sm">
             <thead className="text-xs uppercase tracking-wide text-ink-400">
               <tr>
                 <th className="py-2 pr-3">Sent on</th>

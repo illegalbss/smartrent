@@ -5,6 +5,7 @@ import App from './App';
 import ErrorBoundary from './components/ErrorBoundary';
 import * as serviceWorkerRegistration from './serviceWorkerRegistration';
 import './utils/installApp'; // capture the install prompt as early as possible
+import { startTableLabels } from './utils/stackTables';
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
@@ -17,3 +18,4 @@ root.render(
 );
 
 serviceWorkerRegistration.register();
+startTableLabels();

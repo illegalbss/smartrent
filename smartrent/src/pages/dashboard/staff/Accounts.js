@@ -268,7 +268,7 @@ export default function Accounts({ mode = "general" }) {
             <section className={`${panel} mt-4 p-4 sm:p-5`}>
               <h2 className="m-0 font-display text-lg font-bold">{mode === "stores" ? "Stores by property" : "Property-by-property breakdown"}</h2>
               <div className="mt-3 overflow-x-auto">
-                <table className="w-full min-w-[720px] border-collapse text-sm">
+                <table className="stack-sm w-full sm:min-w-[720px] border-collapse text-sm">
                   <thead>
                     <tr className="text-left text-[13px] text-site-muted">
                       {["Property", "Units", "Occupancy", "Expected / yr", "Charged", "Collected", "Outstanding", ""].map((h) => (
@@ -500,7 +500,7 @@ export default function Accounts({ mode = "general" }) {
               <p className="m-0 mt-3 text-sm text-site-muted">No payments in this period.</p>
             ) : (
               <div className="mt-3 overflow-x-auto">
-                <table className="w-full min-w-[720px] border-collapse text-sm">
+                <table className="stack-sm w-full sm:min-w-[720px] border-collapse text-sm">
                   <thead>
                     <tr className="text-left text-[13px] text-site-muted">
                       {["Date", "Tenant", mode === "property" ? "Unit" : "Property · unit", "Reference", "Method", "Recorded by", "Amount"].map((h) => (

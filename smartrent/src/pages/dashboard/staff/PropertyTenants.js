@@ -473,7 +473,7 @@ export default function PropertyTenants() {
 
       {pageItems.length > 0 && (
         <div className="overflow-x-auto rounded-2xl border border-ink-100 bg-white shadow-card">
-          <table className="w-full min-w-[880px] text-left text-sm">
+          <table className="stack-sm w-full sm:min-w-[880px] text-left text-sm">
             <thead className="border-b border-ink-100 bg-ink-50 text-xs font-bold uppercase tracking-wide text-ink-500">
               <tr>
                 <th className="px-4 py-3" title="Click a number to print that tenant's account statement">S/N</th>

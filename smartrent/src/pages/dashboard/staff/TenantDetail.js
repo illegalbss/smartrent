@@ -372,7 +372,7 @@ function PaymentsTab({ tenant, tenantId, onAdd, onEdit, onDelete }) {
         <p className="text-sm text-ink-400">No payments recorded yet.</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-left text-sm">
+          <table className="stack-sm w-full sm:min-w-[760px] text-left text-sm">
             <thead className="border-b border-ink-100 text-xs font-bold uppercase text-ink-400">
               <tr>
                 <th className="py-2 pr-4">Receipt No.</th>
@@ -712,7 +712,7 @@ function ComplaintsTab({ tenantId, onNewComplaint }) {
       {complaints && complaints.length === 0 && <p className="text-sm text-ink-400">No complaints logged for this tenant.</p>}
       {complaints && complaints.length > 0 && (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-left text-sm">
+          <table className="stack-sm w-full sm:min-w-[760px] text-left text-sm">
             <thead className="border-b border-ink-100 text-xs font-bold uppercase text-ink-400">
               <tr>
                 <th className="py-2 pr-4">Date</th>
@@ -1340,7 +1340,7 @@ export default function TenantDetail() {
           </div>
 
           {/* Tabs */}
-          <div className="flex gap-1 overflow-x-auto border-b border-ink-100">
+          <div className="flex flex-wrap gap-1 border-b border-ink-100">
             {TABS.map((t) => (
               <button
                 key={t}

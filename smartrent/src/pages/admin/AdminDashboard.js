@@ -206,7 +206,7 @@ function OverviewSection({ landlords, revenue, storageUsage, logs, onOpenLandlor
             </button>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
+            <table className="stack-sm w-full border-collapse text-sm">
               <thead>
                 <tr className="text-left text-[13px] text-site-muted">
                   <th className="border-b border-[#EEE6D8] py-2 pr-2 font-medium">Landlord</th>
@@ -477,7 +477,7 @@ function LandlordsSection({ landlords, onCreate, onEdit, onToggleActive, onDelet
         </button>
       </div>
       <div className="overflow-x-auto rounded-[18px] border border-[#EFE6D6] bg-white">
-        <table className="w-full min-w-[820px] text-left text-sm">
+        <table className="stack-sm w-full sm:min-w-[820px] text-left text-sm">
           <thead>
             <tr className="text-xs font-bold uppercase text-ink-400">
               <th className="px-4 py-3">Landlord</th>
@@ -634,7 +634,7 @@ function ActivityLogsSection({ logs, landlords, roleFilter, setRoleFilter, landl
         <div className="rounded-[18px] border border-[#EFE6D6] bg-white p-8 text-center text-sm text-ink-400">No activity recorded yet.</div>
       ) : (
         <div className="overflow-x-auto rounded-[18px] border border-[#EFE6D6] bg-white">
-          <table className="w-full min-w-[820px] text-left text-sm">
+          <table className="stack-sm w-full sm:min-w-[820px] text-left text-sm">
             <thead>
               <tr className="text-xs font-bold uppercase text-ink-400">
                 <th className="px-4 py-3">Date &amp; Time</th>
@@ -684,7 +684,7 @@ function TransactionsSection({ transactions }) {
         </div>
       ) : (
         <div className="overflow-x-auto rounded-[18px] border border-[#EFE6D6] bg-white">
-          <table className="w-full min-w-[700px] text-left text-sm">
+          <table className="stack-sm w-full sm:min-w-[700px] text-left text-sm">
             <thead>
               <tr className="text-xs font-bold uppercase text-ink-400">
                 <th className="px-4 py-3">Landlord</th>
@@ -856,7 +856,7 @@ export default function AdminDashboard() {
             <FaSignOutAlt size={13} aria-hidden="true" /> Logout
           </button>
         </div>
-        <nav aria-label="Admin sections" className="-mx-1 mt-3 flex gap-1.5 overflow-x-auto px-1 pb-1 lg:mx-0 lg:mt-0 lg:flex-col lg:overflow-visible lg:px-0">
+        <nav aria-label="Admin sections" className="mt-3 flex flex-wrap gap-1.5 lg:mt-0 lg:flex-col lg:flex-nowrap">
           {SECTIONS.map((s) => (
             <button
               key={s.key}

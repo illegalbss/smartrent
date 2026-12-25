@@ -378,7 +378,7 @@ export default function Properties() {
                 <p className="pb-3 text-sm text-site-muted">No units yet.</p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-sm">
+                  <table className="stack-sm w-full border-collapse text-sm">
                     <thead>
                       <tr className="text-left text-[13px] text-site-muted">
                         <th className="border-b border-[#EEE6D8] py-2 font-medium">Unit</th>

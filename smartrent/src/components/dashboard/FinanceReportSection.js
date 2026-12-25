@@ -30,7 +30,7 @@ export default function FinanceReportSection({ finance, title = "Finance Report"
           <p className="text-sm text-ink-400">No tenants currently owing or unpaid — every occupied room is up to date.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[520px] text-left text-sm">
+            <table className="stack-sm w-full sm:min-w-[520px] text-left text-sm">
               <thead className="border-b border-ink-100 text-xs font-bold uppercase text-ink-400">
                 <tr>
                   <th className="py-2 pr-4">Tenant</th>

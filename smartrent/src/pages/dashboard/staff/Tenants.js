@@ -67,7 +67,7 @@ function PropertyThumb({ property, size = 28 }) {
 // Step 1: the property picker (always first).
 function PropertyPicker({ properties, selectedId, onSelect }) {
   return (
-    <div className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-2" role="tablist" aria-label="Choose a property">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3" role="tablist" aria-label="Choose a property">
       {properties.map((p) => {
         const active = p.id === selectedId;
         const occ = p.totalRooms ? Math.round((p.occupiedRooms / p.totalRooms) * 100) : 0;
@@ -77,7 +77,7 @@ function PropertyPicker({ properties, selectedId, onSelect }) {
             role="tab"
             aria-selected={active}
             onClick={() => onSelect(p.id)}
-            className={`flex w-[240px] shrink-0 snap-start items-center gap-3 rounded-2xl border-2 bg-white p-3 text-left transition ${ring} ${
+            className={`flex w-full min-w-0 items-center gap-3 rounded-2xl border-2 bg-white p-3 text-left transition ${ring} ${
               active ? "border-brand-700 shadow-[0_8px_22px_rgba(60,10,10,0.14)]" : "border-[#EFE6D6] hover:border-brand-300"
             }`}
           >
@@ -446,7 +446,7 @@ export default function Tenants() {
                       <p className="p-4 text-sm text-site-muted">No rooms match this filter.</p>
                     ) : (
                       <div className="overflow-x-auto">
-                        <table className="w-full border-collapse text-sm">
+                        <table className="stack-sm w-full border-collapse text-sm">
                           <thead>
                             <tr className="text-left text-[13px] text-site-muted">
                               <th className="border-b border-[#EEE6D8] px-2 py-3 font-medium">Room</th>
