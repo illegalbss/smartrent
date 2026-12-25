@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { FaCommentDots } from "react-icons/fa";
+import { FaCommentDots, FaTrash } from "react-icons/fa";
 import DashboardShell from "../../../components/dashboard/DashboardShell";
 import { Card, Badge, EmptyState, formatDate } from "../../../components/dashboard/UiKit";
 import Modal from "../../../components/Modal";
+import ConfirmDialog from "../../../components/ConfirmDialog";
 import { STAFF_NAV } from "../../../config/navigation";
 import { complaintsApi } from "../../../api/complaints";
 
@@ -13,6 +14,7 @@ export default function Complaints() {
   const [responseText, setResponseText] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [filter, setFilter] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   function load() {
     complaintsApi
@@ -35,6 +37,17 @@ export default function Complaints() {
       setError(err.message);
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleDelete() {
+    const target = deleteTarget;
+    setDeleteTarget(null);
+    try {
+      await complaintsApi.remove(target.id);
+      setComplaints((list) => list?.filter((c) => c.id !== target.id) || list);
+    } catch (err) {
+      setError(err.message);
     }
   }
 
@@ -84,14 +97,22 @@ export default function Complaints() {
                   <span className="font-bold">Response:</span> {c.response}
                 </div>
               )}
-              {c.status === "OPEN" && (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {c.status === "OPEN" && (
+                  <button
+                    onClick={() => setRespondTarget(c)}
+                    className="rounded-lg bg-ink-900 px-4 py-2 text-xs font-bold text-white hover:bg-ink-800"
+                  >
+                    Respond
+                  </button>
+                )}
                 <button
-                  onClick={() => setRespondTarget(c)}
-                  className="mt-4 rounded-lg bg-ink-900 px-4 py-2 text-xs font-bold text-white hover:bg-ink-800"
+                  onClick={() => setDeleteTarget(c)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-4 py-2 text-xs font-bold text-red-600 hover:bg-red-50"
                 >
-                  Respond
+                  <FaTrash size={10} aria-hidden="true" /> Delete
                 </button>
-              )}
+              </div>
             </Card>
           ))}
         </div>
@@ -118,6 +139,15 @@ export default function Complaints() {
           </div>
         </form>
       </Modal>
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title="Delete this complaint?"
+        body={`This permanently removes ${deleteTarget?.tenant?.name || "the tenant"}'s complaint${deleteTarget?.response ? " and your reply" : ""}. It cannot be undone. Payments and the tenant's record are not affected.`}
+        confirmLabel="Delete"
+        danger
+        onConfirm={handleDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </DashboardShell>
   );
 }

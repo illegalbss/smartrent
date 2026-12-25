@@ -636,8 +636,21 @@ function ComplaintsTab({ tenantId, onNewComplaint }) {
   const [complaints, setComplaints] = useState(null);
   const [staffOptions, setStaffOptions] = useState([]);
   const [triageTarget, setTriageTarget] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+
+  async function handleDelete() {
+    const target = deleteTarget;
+    setDeleteTarget(null);
+    setError("");
+    try {
+      await complaintsApi.remove(target.id);
+      setComplaints((list) => list?.filter((c) => c.id !== target.id) || list);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
 
   function load() {
     complaintsApi.listForStaff({ tenantId }).then((res) => setComplaints(res.data)).catch(() => {});
@@ -723,7 +736,12 @@ function ComplaintsTab({ tenantId, onNewComplaint }) {
                   <td className="py-2.5 pr-4"><Badge tone={c.status === "OPEN" ? "amber" : "green"}>{c.status}</Badge></td>
                   <td className="py-2.5 pr-4 text-ink-500">{c.respondedAt ? formatDate(c.respondedAt) : "—"}</td>
                   <td className="py-2.5 pr-4">
-                    <button onClick={() => setTriageTarget(c)} className="text-xs font-bold text-brand-600 hover:text-brand-700">Manage</button>
+                    <div className="flex items-center gap-3">
+                      <button onClick={() => setTriageTarget(c)} className="text-xs font-bold text-brand-600 hover:text-brand-700">Manage</button>
+                      <button onClick={() => setDeleteTarget(c)} className="inline-flex items-center gap-1 text-xs font-bold text-red-600 hover:text-red-700">
+                        <FaTrash size={10} aria-hidden="true" /> Delete
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -731,6 +749,17 @@ function ComplaintsTab({ tenantId, onNewComplaint }) {
           </table>
         </div>
       )}
+
+      {error && !triageTarget && <p className="mt-3 text-sm font-medium text-red-500">{error}</p>}
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title="Delete this complaint?"
+        body={`This permanently removes the complaint${deleteTarget?.response ? " and the reply" : ""}. It cannot be undone. Payments and the tenant's record are not affected.`}
+        confirmLabel="Delete"
+        danger
+        onConfirm={handleDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
 
       <Modal open={!!triageTarget} title="Manage Complaint" onClose={() => setTriageTarget(null)}>
         {triageTarget && (

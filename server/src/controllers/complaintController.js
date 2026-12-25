@@ -148,7 +148,25 @@ async function respondToComplaint(req, res, next) {
   }
 }
 
+// Staff: permanently remove a complaint (and any reply) — only this
+// landlord's own. Nothing else (payments, tenant) is touched.
+async function deleteComplaint(req, res, next) {
+  try {
+    const complaint = await prisma.complaint.findFirst({
+      where: { id: req.params.complaintId, landlordId: req.landlordId },
+      select: { id: true },
+    });
+    if (!complaint) return res.status(404).json({ success: false, error: "Complaint not found." });
+
+    await prisma.complaint.delete({ where: { id: complaint.id } });
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
+  deleteComplaint,
   createComplaint,
   listOwnComplaints,
   listComplaintsForStaff,

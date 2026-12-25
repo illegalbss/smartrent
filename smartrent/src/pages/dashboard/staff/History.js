@@ -50,6 +50,7 @@ const ACTION_LABEL = {
   COMPLAINT_LOGGED: "Message logged",
   COMPLAINT_UPDATED: "Message updated",
   COMPLAINT_REPLIED: "Message replied",
+  COMPLAINT_DELETED: "Message deleted",
   MAINTENANCE_UPDATED: "Maintenance updated",
   NOTICE_SENT: "Notice sent",
   NOTICE_DELETED: "Notice deleted",

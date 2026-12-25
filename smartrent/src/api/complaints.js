@@ -10,6 +10,7 @@ export const complaintsApi = {
   createForTenant: (tenantId, data) => api.post(`/tenants/${tenantId}/complaints`, data),
   updateTriage: (id, data) => api.put(`/complaints/${id}`, data),
   respond: (id, response) => api.put(`/complaints/${id}/respond`, { response }),
+  remove: (id) => api.delete(`/complaints/${id}`),
   listOwn: () => api.get("/tenant/complaints"),
   create: (message) => api.post("/tenant/complaints", { message }),
 };

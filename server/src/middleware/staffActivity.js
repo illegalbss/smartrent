@@ -295,6 +295,16 @@ const RULES = [
     summary: ({ pre }) => `Replied to ${pre?.tenant?.name}'s message`,
     entity: ({ p }) => p.complaintId,
   }),
+  R("DELETE", "^/complaints/(?<complaintId>[^/]+)$", {
+    action: "COMPLAINT_DELETED",
+    category: "messages",
+    before: ({ p }) => prisma.complaint.findUnique({ where: { id: p.complaintId }, include: { tenant: { select: { name: true } } } }),
+    summary: ({ pre }) => {
+      const text = String(pre?.message || "").replace(/\s+/g, " ");
+      return `Deleted ${pre?.tenant?.name}'s message: "${text.length > 60 ? `${text.slice(0, 60)}…` : text}"`;
+    },
+    entity: ({ p }) => p.complaintId,
+  }),
   R("PUT", "^/maintenance/(?<requestId>[^/]+)$", {
     action: "MAINTENANCE_UPDATED",
     category: "messages",

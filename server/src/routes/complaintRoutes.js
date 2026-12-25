@@ -8,6 +8,7 @@ const {
   createComplaintForTenant,
   updateComplaintTriage,
   respondToComplaint,
+  deleteComplaint,
 } = require("../controllers/complaintController");
 
 const router = Router();
@@ -28,6 +29,7 @@ router.post(
   createComplaintForTenant
 );
 router.put("/complaints/:complaintId", requireStaff(), updateComplaintTriage);
+router.delete("/complaints/:complaintId", requireStaff(), deleteComplaint);
 router.put(
   "/complaints/:complaintId/respond",
   requireStaff(),
