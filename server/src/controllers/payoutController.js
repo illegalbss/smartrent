@@ -1,6 +1,7 @@
 const prisma = require("../config/prisma");
 const { paystackRequest } = require("../services/paystackClient");
 const { onlinePaymentsAddonPricing } = require("../services/addonPricing");
+const { addonActive, getSettings } = require("../services/billing");
 const { seal } = require("../services/secretBox");
 const { paymentsEnabled, liveKeysAllowed, keyMode, PAYSTACK_FIELDS, landlordPaystack } = require("../services/paymentsSwitch");
 
@@ -19,8 +20,9 @@ async function getPayoutStatus(req, res, next) {
     res.json({
       success: true,
       data: {
-        addonActive: Boolean(landlord?.automaticPaymentsEnabled),
-        addon: onlinePaymentsAddonPricing(),
+        addonActive: addonActive(landlord),
+        addonPaidUntil: landlord?.addonPaidUntil || null,
+        addon: onlinePaymentsAddonPricing(await getSettings()),
         paystackConnected: Boolean(landlord?.paystackPublicKey && landlord?.paystackSecretKeyEnc),
         paystackUsable: Boolean(usable),
         paystackKeyMode: landlord?.paystackKeyMode || null,
@@ -40,8 +42,8 @@ async function getPayoutStatus(req, res, next) {
 // secret key is checked with Paystack, then stored encrypted.
 async function connectPaystack(req, res, next) {
   try {
-    const landlord = await prisma.landlord.findUnique({ where: { id: req.auth.id }, select: { automaticPaymentsEnabled: true } });
-    if (!landlord?.automaticPaymentsEnabled) {
+    const landlord = await prisma.landlord.findUnique({ where: { id: req.auth.id }, select: { automaticPaymentsEnabled: true, addonPaidUntil: true } });
+    if (!addonActive(landlord)) {
       return res.status(403).json({
         success: false,
         error: "Subscribe to the Online Payments add-on first. Once it's active you can connect your Paystack account.",

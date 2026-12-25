@@ -262,6 +262,11 @@ model Landlord {
   // add-on, off by default. Super Admin flips this on once a landlord
   // actually requests and pays for it; only then can tenants pay online.
   automaticPaymentsEnabled Boolean @default(false) @map("automatic_payments_enabled")
+  // When a paid add-on period ends (null = switched on by hand, no end date).
+  addonPaidUntil           DateTime? @map("addon_paid_until")
+  // Short code the landlord writes in their bank-transfer description so
+  // RentaFlow can match the money to the account (e.g. RF-7KQ2MX).
+  billingCode              String?   @unique @map("billing_code")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -280,6 +285,7 @@ model Landlord {
   billingTransactions  BillingTransaction[]
   activityLogs         ActivityLog[]
   staffActivities      StaffActivity[]
+  planPayments         PlanPayment[]
 
   @@index([planId])
   @@map("landlords")
@@ -632,4 +638,60 @@ model NotificationRead {
 
   @@unique([role, userId])
   @@map("notification_reads")
+}
+
+// RentaFlow's own billing settings (a single row, id "main"), set by the
+// super admin: where landlords send money, prices, and the trial.
+// billingStartedAt null = billing not switched on yet (everyone free).
+model PlatformSettings {
+  id               String    @id @default("main")
+  bankName         String?   @map("bank_name")
+  accountNumber    String?   @map("account_number")
+  accountName      String?   @map("account_name")
+  notifyEmail      String?   @map("notify_email")
+  basicMonthly     Int       @default(5000) @map("basic_monthly")
+  basicYearly      Int       @default(55000) @map("basic_yearly")
+  addonMonthly     Int       @default(7500) @map("addon_monthly")
+  addonYearly      Int       @default(85000) @map("addon_yearly")
+  trialDays        Int       @default(30) @map("trial_days")
+  billingStartedAt DateTime? @map("billing_started_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  @@map("platform_settings")
+}
+
+enum PlanPaymentStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+}
+
+// A landlord's "I've paid" claim for a bank transfer to RentaFlow. The super
+// admin confirms it (which extends the plan or add-on) or rejects it.
+// item: BASIC (the RentaFlow plan) or ADDON (Online Payments).
+// period: MONTH (for `months` months, 1–11) or YEAR (one year at the yearly price).
+model PlanPayment {
+  id          String            @id @default(cuid())
+  landlordId  String            @map("landlord_id")
+  item        String
+  period      String
+  months      Int               @default(1)
+  amountDue   Decimal           @db.Decimal(12, 2) @map("amount_due")
+  amountPaid  Decimal           @db.Decimal(12, 2) @map("amount_paid")
+  paidOn      DateTime          @map("paid_on")
+  senderName  String            @map("sender_name")
+  note        String?
+  receiptUrl  String?           @map("receipt_url")
+  status      PlanPaymentStatus @default(PENDING)
+  reviewNote  String?           @map("review_note")
+  reviewedAt  DateTime?         @map("reviewed_at")
+  coversFrom  DateTime?         @map("covers_from")
+  coversUntil DateTime?         @map("covers_until")
+  createdAt   DateTime          @default(now()) @map("created_at")
+
+  landlord Landlord @relation(fields: [landlordId], references: [id], onDelete: Cascade)
+
+  @@index([landlordId])
+  @@index([status])
+  @@map("plan_payments")
 }

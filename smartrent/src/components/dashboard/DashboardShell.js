@@ -1,6 +1,7 @@
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import TenantTabBar from "./TenantTabBar";
+import BillingBanner from "./BillingBanner";
 import { useAuth } from "../../context/AuthContext";
 
 // Page frame: sidebar, top bar (search, bell, account), then the page's own
@@ -23,6 +24,7 @@ export default function DashboardShell({ navItems, title, subtitle, actions, chi
               {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
             </div>
           )}
+          {!isTenant && <BillingBanner />}
           {children}
         </main>
       </div>

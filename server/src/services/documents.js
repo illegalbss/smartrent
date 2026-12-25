@@ -1187,4 +1187,68 @@ function renderAccountsReport({ report, landlord, type, propertyName }) {
   return out;
 }
 
-module.exports = { renderReceipt, renderInvoice, renderStatement, renderTenantFile, renderFinancialReport, renderAccountsReport, ACCOUNT_DOCS, buildLedger, fileSafe, receiptNo, MONTH_NAMES };
+// ---------------------------------------------------------------------------
+// RentaFlow's own payments report (super admin): landlords' plan payments.
+const PLAN_ITEM_TEXT = { BASIC: "RentaFlow plan", ADDON: "Online Payments add-on" };
+const PLAN_STATUS_TEXT = { PENDING: ["Waiting", "#6B4E00"], CONFIRMED: ["Confirmed", "#1F6B3A"], REJECTED: ["Rejected", "#8A1C1C"] };
+
+function renderBillingReport({ payments, periodLabel }) {
+  const issuer = { name: "RentaFlow", phone: null, email: null };
+  const title = "Payments Report";
+  const doc = newDoc(`RentaFlow payments – ${periodLabel}`);
+  const out = toBuffer(doc);
+  let y = header(doc, { title, number: periodLabel, dateLabel: `Generated ${fmtDate(new Date())}`, landlord: issuer });
+
+  const confirmed = payments.filter((p) => p.status === "CONFIRMED");
+  const sum = (list) => list.reduce((t, p) => t + Number(p.amountPaid || 0), 0);
+  y = tiles(doc, y, [
+    ["Received (confirmed)", money(sum(confirmed)), null, true],
+    ["RentaFlow plans", money(sum(confirmed.filter((p) => p.item === "BASIC")))],
+    ["Add-on", money(sum(confirmed.filter((p) => p.item === "ADDON")))],
+    ["Waiting to confirm", String(payments.filter((p) => p.status === "PENDING").length)],
+  ]);
+  y += 22;
+
+  if (!payments.length) {
+    doc.font("body").fontSize(10).fillColor(C.muted).text("No payments in this period.", PAGE.left, y);
+  } else {
+    const w = CONTENT_W;
+    const columns = [
+      { title: "Paid on", width: w * 0.13 },
+      { title: "Landlord", width: w * 0.22 },
+      { title: "For", width: w * 0.22 },
+      { title: "Sender / code", width: w * 0.16 },
+      { title: "Amount", width: w * 0.13, align: "right" },
+      { title: "Status", width: w * 0.14 },
+    ];
+    const rows = payments.map((p) => {
+      const [statusText, statusColor] = PLAN_STATUS_TEXT[p.status] || [p.status, C.text];
+      return {
+        cells: [
+          fmtDate(p.paidOn),
+          p.landlord?.name || "—",
+          `${PLAN_ITEM_TEXT[p.item] || p.item} · ${p.period === "YEAR" ? "1 year" : p.months > 1 ? `${p.months} months` : "1 month"}${p.coversUntil ? `\nUntil ${fmtDate(p.coversUntil)}` : ""}`,
+          `${p.senderName}${p.landlord?.billingCode ? `\n${p.landlord.billingCode}` : ""}`,
+          money(p.amountPaid),
+          statusText,
+        ],
+        styles: { 5: { font: "semi", color: statusColor } },
+      };
+    });
+    y = table(doc, y, columns, rows, { onNewPage: () => continuationHeader(doc, { title, landlord: issuer }) });
+    y += 14;
+    if (y > PAGE.h - PAGE.footer - 70) {
+      doc.addPage();
+      y = continuationHeader(doc, { title, landlord: issuer });
+    }
+    totals(doc, y, [
+      ["Payments listed", String(payments.length)],
+      ["Total received", money(sum(confirmed)), { big: true }],
+    ]);
+  }
+  footers(doc, issuer);
+  doc.end();
+  return out;
+}
+
+module.exports = { renderBillingReport, renderReceipt, renderInvoice, renderStatement, renderTenantFile, renderFinancialReport, renderAccountsReport, ACCOUNT_DOCS, buildLedger, fileSafe, receiptNo, MONTH_NAMES };

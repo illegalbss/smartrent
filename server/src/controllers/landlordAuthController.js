@@ -4,6 +4,7 @@ const prisma = require("../config/prisma");
 const { signToken } = require("../utils/jwt");
 const { isSubscriptionBlocked, subscriptionBlockedMessage } = require("../services/subscriptionGuard");
 const { logLoginAttempt } = require("../services/activityLog");
+const { newLandlordBilling } = require("../services/billing");
 
 function sanitize(landlord) {
   // Never send password hashes or payment keys to a browser.
@@ -35,6 +36,8 @@ async function signup(req, res, next) {
         // landlord doesn't have to answer the same question twice; they can
         // still change it there before actually creating the Paystack subaccount.
         ...(accountType && ["INDIVIDUAL", "ORGANIZATION"].includes(accountType) && { accountType }),
+        // Free trial, once RentaFlow billing has started.
+        ...(await newLandlordBilling()),
       },
     });
 

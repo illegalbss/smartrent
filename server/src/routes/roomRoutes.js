@@ -1,11 +1,12 @@
 const { Router } = require("express");
 const { body } = require("express-validator");
-const { requireAuth, requireStaff } = require("../middleware/auth");
+const { requireAuth, requireStaff, blockWhenViewOnly } = require("../middleware/auth");
 const { listRooms, createRoom, updateRoom, deleteRoom } = require("../controllers/roomController");
 
 const router = Router();
 const staffRead = requireStaff();
-const landlordOnly = requireAuth("landlord");
+// Landlord only; changes are refused while the account is view-only (unpaid).
+const landlordOnly = [requireAuth("landlord"), blockWhenViewOnly];
 
 router.get("/properties/:propertyId/rooms", staffRead, listRooms);
 

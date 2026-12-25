@@ -19,6 +19,7 @@ import {
   FaExclamationTriangle,
   FaHourglassHalf,
   FaTimesCircle,
+  FaUniversity,
 } from "react-icons/fa";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import { superAdminApi } from "../../api/superAdmin";
@@ -29,10 +30,12 @@ import ConfirmDialog from "../../components/ConfirmDialog";
 import FormField from "../../components/FormField";
 import { useAuth } from "../../context/AuthContext";
 import { CountUp } from "../../hooks/useCountUp";
+import BillingSection from "../../components/admin/BillingSection";
 
 const SECTIONS = [
   { key: "overview", label: "Overview", icon: FaChartBar },
   { key: "landlords", label: "Landlords", icon: FaBuilding },
+  { key: "billing", label: "Billing", icon: FaUniversity },
   { key: "properties-detail", label: "Properties Detail", icon: FaHome },
   { key: "activity-logs", label: "Activity Logs", icon: FaHistory },
   { key: "revenue", label: "Revenue", icon: FaMoneyBillWave },
@@ -46,8 +49,22 @@ const STATUS_TONE = {
   TRIAL: "bg-[#FFF1CC] text-[#6B4E00]",
   EXPIRED: "bg-[#FBE6E6] text-[#8A1C1C]",
   CANCELED: "bg-[#EEEAE3] text-[#4A443D]",
+  FREE: "bg-[#EEEAE3] text-[#4A443D]",
 };
-const STATUS_LABEL = { ACTIVE: "Active", TRIAL: "Trial", EXPIRED: "Expired", CANCELED: "Deactivated" };
+const STATUS_LABEL = { ACTIVE: "Paid", TRIAL: "Trial", EXPIRED: "Payment due", CANCELED: "Deactivated", FREE: "Free" };
+
+// RentaFlow billing state worked out by the server (falls back to the stored status).
+const accessOf = (l) => l.access?.state || l.subscriptionStatus;
+function AccessBadge({ l }) {
+  const state = accessOf(l);
+  const days = (state === "TRIAL" || state === "ACTIVE") && l.access?.daysLeft != null ? ` · ${l.access.daysLeft}d` : "";
+  return (
+    <span className={`inline-flex items-center whitespace-nowrap rounded-xl px-2.5 py-1 text-xs font-semibold ${STATUS_TONE[state] || STATUS_TONE.FREE}`}>
+      {STATUS_LABEL[state] || state}
+      {days}
+    </span>
+  );
+}
 
 function Badge({ tone, children }) {
   return <span className={`inline-flex items-center whitespace-nowrap rounded-xl px-2.5 py-1 text-xs font-semibold ${tone}`}>{children}</span>;
@@ -142,10 +159,10 @@ const adminRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible
 // Landing view for the Super Admin, built from data the other sections
 // already load (landlords, revenue, storage, login logs).
 function OverviewSection({ landlords, revenue, storageUsage, logs, onOpenLandlords }) {
-  const count = (status) => landlords.filter((l) => l.subscriptionStatus === status).length;
+  const count = (status) => landlords.filter((l) => accessOf(l) === status).length;
   const now = Date.now();
   const trialsEndingSoon = landlords.filter(
-    (l) => l.subscriptionStatus === "TRIAL" && l.nextBillingDate && new Date(l.nextBillingDate).getTime() - now <= WEEK_MS
+    (l) => accessOf(l) === "TRIAL" && l.access?.paidUntil && new Date(l.access.paidUntil).getTime() - now <= WEEK_MS
   ).length;
   const failedLogins24h = (logs || []).filter((g) => g.action === "LOGIN_FAILED" && now - new Date(g.createdAt).getTime() <= 86400000).length;
 
@@ -165,7 +182,7 @@ function OverviewSection({ landlords, revenue, storageUsage, logs, onOpenLandlor
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4">
-        <OverviewTile label="Landlords" count={landlords.length} icon={FaUsers} sub={`${count("ACTIVE")} active, ${count("TRIAL")} on trial`} delay={0} />
+        <OverviewTile label="Landlords" count={landlords.length} icon={FaUsers} sub={`${count("ACTIVE")} paid, ${count("TRIAL")} on trial`} delay={0} />
         <OverviewTile
           label="Revenue this month"
           tone="maroon"
@@ -176,7 +193,7 @@ function OverviewSection({ landlords, revenue, storageUsage, logs, onOpenLandlor
           sub={revenue ? `${formatNairaCompact(revenue.totalRevenue)} all time` : null}
           delay={80}
         />
-        <OverviewTile label="Subscriptions expired" tone="red" icon={FaTimesCircle} count={count("EXPIRED")} delay={160} />
+        <OverviewTile label="Payment due" tone="red" icon={FaTimesCircle} count={count("EXPIRED")} delay={160} />
         <OverviewTile label="Trials" tone="amber" icon={FaHourglassHalf} count={count("TRIAL")} sub={`${trialsEndingSoon} ending within 7 days`} delay={240} />
       </div>
 
@@ -213,7 +230,7 @@ function OverviewSection({ landlords, revenue, storageUsage, logs, onOpenLandlor
                     <td className="hidden py-3 pr-2 sm:table-cell">{l.plan?.name || "—"}</td>
                     <td className="py-3 pr-2">{l.totalRooms}</td>
                     <td className="py-3">
-                      <Badge tone={STATUS_TONE[l.subscriptionStatus]}>{STATUS_LABEL[l.subscriptionStatus] || l.subscriptionStatus}</Badge>
+                      <AccessBadge l={l} />
                     </td>
                   </tr>
                 ))}
@@ -546,9 +563,9 @@ function LandlordsSection({ landlords, plans, onCreate, onEdit, onToggleActive, 
                 <td className="px-4 py-3 text-ink-600">{l.plan?.name || "—"}</td>
                 <td className="px-4 py-3 text-ink-600">{l.totalRooms}</td>
                 <td className="px-4 py-3 text-ink-600">{l.totalTenants}</td>
-                <td className="px-4 py-3"><Badge tone={STATUS_TONE[l.subscriptionStatus]}>{STATUS_LABEL[l.subscriptionStatus] || l.subscriptionStatus}</Badge></td>
+                <td className="px-4 py-3"><AccessBadge l={l} /></td>
                 <td className="px-4 py-3">
-                  {l.automaticPaymentsEnabled ? <Badge tone="bg-green-100 text-green-700">Enabled</Badge> : <span className="text-ink-300">Off</span>}
+                  {(l.addonActive ?? l.automaticPaymentsEnabled) ? <Badge tone="bg-green-100 text-green-700">Enabled</Badge> : <span className="text-ink-300">Off</span>}
                 </td>
                 <td className="px-4 py-3 text-ink-600">{l.nextBillingDate ? formatDate(l.nextBillingDate) : "—"}</td>
                 <td className="px-4 py-3 text-ink-600">{formatDate(l.createdAt)}</td>
@@ -1025,6 +1042,7 @@ export default function AdminDashboard() {
             setLandlordFilter={setLandlordFilter}
           />
         )}
+        {section === "billing" && <BillingSection landlordCount={landlords?.length} onChanged={loadLandlords} />}
         {section === "revenue" && <RevenueSection revenue={revenue} storageUsage={storageUsage} />}
         {section === "plans" && <PlansSection plans={plans} onEdit={(p) => setPlanModal({ mode: "edit", plan: p })} onCreate={() => setPlanModal({ mode: "create", plan: { name: "", roomLimit: "", price: "" } })} />}
         {section === "transactions" && transactions && <TransactionsSection transactions={transactions} />}

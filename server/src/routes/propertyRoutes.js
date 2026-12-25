@@ -1,7 +1,7 @@
 const { Router } = require("express");
 const multer = require("multer");
 const { body } = require("express-validator");
-const { requireAuth, requireStaff } = require("../middleware/auth");
+const { requireAuth, requireStaff, blockWhenViewOnly } = require("../middleware/auth");
 const {
   listProperties,
   getProperty,
@@ -14,7 +14,8 @@ const {
 
 const router = Router();
 const staffRead = requireStaff();
-const landlordOnly = requireAuth("landlord");
+// Landlord only; changes are refused while the account is view-only (unpaid).
+const landlordOnly = [requireAuth("landlord"), blockWhenViewOnly];
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
 
 router.get("/properties", staffRead, listProperties);

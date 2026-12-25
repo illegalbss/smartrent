@@ -16,6 +16,7 @@ import {
   FaBalanceScale,
   FaLandmark,
   FaChartBar,
+  FaCrown,
 } from "react-icons/fa";
 
 // Shared by Landlord and Secretary — both operate within the landlord's portfolio.
@@ -37,6 +38,7 @@ export const STAFF_NAV = [
   { to: "/dashboard/staff/house-rules", label: "House Rules", icon: FaBook },
   { to: "/dashboard/staff/history", label: "History log", icon: FaHistory },
   { to: "/dashboard/staff/secretaries", label: "Secretaries", icon: FaUserTie, landlordOnly: true },
+  { to: "/dashboard/staff/subscription", label: "Subscription", icon: FaCrown, landlordOnly: true },
   { to: "/dashboard/staff/payout-setup", label: "Online Payments", icon: FaWallet, landlordOnly: true },
   { to: "/dashboard/staff/settings", label: "Settings", icon: FaCog },
 ];

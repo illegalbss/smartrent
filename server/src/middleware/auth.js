@@ -1,5 +1,6 @@
 const { verifyToken } = require("../utils/jwt");
 const prisma = require("../config/prisma");
+const { accessState, getSettings, ACCESS_FIELDS } = require("../services/billing");
 
 // "Log out of all devices" stores a cut-off time on the account; tokens
 // issued before it are refused. Looked up per request with a short cache.
@@ -67,9 +68,10 @@ function requireAuth(requiredRole) {
 
 // Landlord and Secretary both operate within one landlord's portfolio.
 // Attaches req.landlordId (resolved), req.staffId, req.staffRole for convenience.
-// Once subscriptionStatus is EXPIRED/CANCELED, mutating requests are blocked
-// (read access stays available) so a landlord can still see their data and
-// renew, but can't keep adding tenants/payments/etc. on a lapsed account.
+// Once the landlord's RentaFlow plan has run out (see services/billing.js),
+// the account is view-only: reading still works, but adding/changing anything
+// is refused until they pay. Paying itself goes through landlord-only billing
+// routes, which don't use this guard.
 function requireStaff() {
   return (req, res, next) => {
     authenticate(req, res, async (err) => {
@@ -80,27 +82,34 @@ function requireStaff() {
       req.landlordId = req.auth.role === "landlord" ? req.auth.id : req.auth.landlordId;
       req.staffId = req.auth.id;
       req.staffRole = req.auth.role.toUpperCase();
-
-      if (req.method !== "GET") {
-        try {
-          const landlord = await prisma.landlord.findUnique({
-            where: { id: req.landlordId },
-            select: { subscriptionStatus: true },
-          });
-          if (landlord && (landlord.subscriptionStatus === "EXPIRED" || landlord.subscriptionStatus === "CANCELED")) {
-            return res.status(402).json({
-              success: false,
-              error: "Your subscription has lapsed. Renew your plan to continue making changes.",
-              code: "SUBSCRIPTION_INACTIVE",
-            });
-          }
-        } catch (dbErr) {
-          return next(dbErr);
-        }
-      }
-      next();
+      blockWhenViewOnly(req, res, next);
     });
   };
 }
 
-module.exports = { requireAuth, requireStaff, forgetSessionCutoff, MODEL };
+// Refuses add/change/delete requests while the landlord's RentaFlow plan has
+// run out. Runs after a landlord or staff login check; reading is never blocked.
+async function blockWhenViewOnly(req, res, next) {
+  if (req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS") return next();
+  const landlordId = req.landlordId || (req.auth?.role === "landlord" ? req.auth.id : req.auth?.landlordId);
+  if (!landlordId) return next();
+  try {
+    const landlord = await prisma.landlord.findUnique({ where: { id: landlordId }, select: ACCESS_FIELDS });
+    const access = accessState(landlord, await getSettings());
+    if (access.viewOnly) {
+      return res.status(402).json({
+        success: false,
+        error:
+          req.auth.role === "landlord"
+            ? "Your account is view-only because your RentaFlow payment is due. Open Subscription in the menu to pay, then you can make changes again."
+            : "This account is view-only because the landlord's RentaFlow payment is due. Ask the landlord to pay, then you can make changes again.",
+        code: "SUBSCRIPTION_INACTIVE",
+      });
+    }
+    next();
+  } catch (dbErr) {
+    next(dbErr);
+  }
+}
+
+module.exports = { requireAuth, requireStaff, blockWhenViewOnly, forgetSessionCutoff, MODEL };

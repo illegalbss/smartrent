@@ -1,8 +1,8 @@
-// Blocks login entirely (not just write actions — see middleware/auth.js's
-// requireStaff for that layer) once a landlord's subscription has expired or
-// been deactivated by Super Admin. Applied to both landlord and secretary
-// login, since a secretary's access is really the landlord's account access.
-const BLOCKED_STATUSES = ["EXPIRED", "CANCELED"];
+// Blocks login entirely only when the super admin has deactivated the account.
+// An unpaid (expired) account can still log in, view-only — see
+// middleware/auth.js's requireStaff and services/billing.js. Applied to both
+// landlord and secretary login.
+const BLOCKED_STATUSES = ["CANCELED"];
 
 function isSubscriptionBlocked(status) {
   return BLOCKED_STATUSES.includes(status);

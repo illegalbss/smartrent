@@ -1,6 +1,7 @@
 const bcrypt = require("bcryptjs");
 const cloudinary = require("cloudinary").v2;
 const prisma = require("../config/prisma");
+const { newLandlordBilling, getSettings, accessState, addonActive } = require("../services/billing");
 
 // Above this, the Super Admin dashboard flags storage usage as a warning —
 // Cloudinary's free tier suspends uploads once the monthly credit pool runs
@@ -30,6 +31,7 @@ async function listLandlords(req, res, next) {
       orderBy: { createdAt: "desc" },
     });
 
+    const settings = await getSettings();
     const data = landlords.map((l) => {
       const totalProperties = l.properties.length;
       const totalRooms = l.properties.reduce((sum, p) => sum + p.rooms.length, 0);
@@ -49,6 +51,9 @@ async function listLandlords(req, res, next) {
         totalStores,
         totalTenants: tenants.length,
         properties: propertyBreakdown,
+        // RentaFlow billing: FREE | TRIAL | ACTIVE | EXPIRED | CANCELED, with dates.
+        access: accessState(l, settings),
+        addonActive: addonActive(l),
       };
     });
 
@@ -100,7 +105,7 @@ async function createLandlord(req, res, next) {
 
     const passwordHash = await bcrypt.hash(password, 10);
     const landlord = await prisma.landlord.create({
-      data: { name, email: email.toLowerCase(), passwordHash, phone, planId: planId || null },
+      data: { name, email: email.toLowerCase(), passwordHash, phone, planId: planId || null, ...(await newLandlordBilling()) },
       include: { plan: true },
     });
     res.status(201).json({ success: true, data: sanitizeLandlord(landlord) });

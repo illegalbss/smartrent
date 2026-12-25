@@ -20,6 +20,7 @@ const payoutRoutes = require("./payoutRoutes");
 const passwordResetRoutes = require("./passwordResetRoutes");
 const activityRoutes = require("./activityRoutes");
 const accountsRoutes = require("./accountsRoutes");
+const billingRoutes = require("./billingRoutes");
 
 const router = Router();
 
@@ -45,5 +46,6 @@ router.use(payoutRoutes);
 router.use(passwordResetRoutes);
 router.use(activityRoutes);
 router.use(accountsRoutes);
+router.use(billingRoutes);
 
 module.exports = router;

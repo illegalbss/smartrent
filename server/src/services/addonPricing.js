@@ -10,11 +10,13 @@ function positive(value, fallback) {
   return Number.isFinite(n) && n > 0 ? Math.round(n) : fallback;
 }
 
-function onlinePaymentsAddonPricing() {
+// Prices come from the super admin's billing settings when given (see
+// services/billing.js), otherwise from the env vars / defaults above.
+function onlinePaymentsAddonPricing(settings) {
   return {
     currency: "NGN",
-    monthly: positive(process.env.ADDON_ONLINE_PAYMENTS_MONTHLY, DEFAULTS.monthly),
-    yearly: positive(process.env.ADDON_ONLINE_PAYMENTS_YEARLY, DEFAULTS.yearly),
+    monthly: positive(settings?.addonMonthly ?? process.env.ADDON_ONLINE_PAYMENTS_MONTHLY, DEFAULTS.monthly),
+    yearly: positive(settings?.addonYearly ?? process.env.ADDON_ONLINE_PAYMENTS_YEARLY, DEFAULTS.yearly),
     // Rent settles to the landlord's own Paystack account, which takes its fee.
     feeNote: "Rent goes straight into your own Paystack account. Paystack takes its own fee (about 1.5% + ₦100, at most ₦2,000) from each payment; tenants pay exactly their rent.",
   };

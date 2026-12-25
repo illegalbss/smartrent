@@ -104,7 +104,7 @@ export function saveBlob(blob, filename) {
 
 export async function uploadFile(path, file, fields = {}) {
   const form = new FormData();
-  form.append("file", file);
+  if (file) form.append("file", file);
   Object.entries(fields).forEach(([key, value]) => form.append(key, value));
 
   const res = await fetch(`${BASE_URL}${path}`, {

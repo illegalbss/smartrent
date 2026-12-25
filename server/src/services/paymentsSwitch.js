@@ -16,6 +16,7 @@
 //   3. the landlord has connected their own Paystack account (and, for live
 //      keys, PAYSTACK_ALLOW_LIVE is on).
 const { open } = require("./secretBox");
+const { addonActive } = require("./billing");
 
 const isTrue = (v) => String(v || "").trim().toLowerCase() === "true";
 
@@ -39,6 +40,7 @@ function keyMode(key, kind) {
 // Fields to select from Landlord to work out their Paystack connection.
 const PAYSTACK_FIELDS = {
   automaticPaymentsEnabled: true,
+  addonPaidUntil: true,
   paystackPublicKey: true,
   paystackSecretKeyEnc: true,
   paystackKeyMode: true,
@@ -59,7 +61,7 @@ function landlordPaystack(landlord) {
 
 // Can this landlord's tenants pay online right now?
 function landlordCanCollectOnline(landlord) {
-  return paymentsEnabled() && Boolean(landlord?.automaticPaymentsEnabled) && Boolean(landlordPaystack(landlord));
+  return paymentsEnabled() && addonActive(landlord) && Boolean(landlordPaystack(landlord));
 }
 
 // Route guard: behaves as if the route doesn't exist while payments are off.

@@ -1,6 +1,6 @@
 const { Router } = require("express");
 const { body } = require("express-validator");
-const { requireAuth } = require("../middleware/auth");
+const { requireAuth, blockWhenViewOnly } = require("../middleware/auth");
 const { authLimiter } = require("../middleware/rateLimit");
 const {
   inviteSecretary,
@@ -19,6 +19,7 @@ router.get("/secretaries", requireAuth("landlord"), listSecretaries);
 router.post(
   "/secretaries/invite",
   requireAuth("landlord"),
+  blockWhenViewOnly,
   [
     body("name").trim().notEmpty().withMessage("Name is required."),
     body("email").isEmail().withMessage("A valid email is required."),

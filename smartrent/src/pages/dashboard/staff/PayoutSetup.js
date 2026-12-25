@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { FaCheckCircle, FaCopy, FaExternalLinkAlt, FaLock, FaUnlink, FaWallet } from "react-icons/fa";
 import DashboardShell from "../../../components/dashboard/DashboardShell";
 import { Card, Badge } from "../../../components/dashboard/UiKit";
@@ -115,7 +116,10 @@ export default function PayoutSetup() {
           <Step n={1} done={status.addonActive} title="Subscribe to Online Payments">
             {status.addonActive ? (
               <p className="m-0">
-                <Badge tone="green">Active</Badge> <span className="ml-1">Your Online Payments add-on is active.</span>
+                <Badge tone="green">Active</Badge>{" "}
+                <span className="ml-1">
+                  Your Online Payments add-on is active{status.addonPaidUntil ? ` until ${new Date(status.addonPaidUntil).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : ""}.
+                </span>
               </p>
             ) : (
               <>
@@ -123,7 +127,11 @@ export default function PayoutSetup() {
                   Online rent payment is an add-on: <b>{naira(status.addon?.monthly)}/month</b> or <b>{naira(status.addon?.yearly)}/year</b>.
                 </p>
                 <p className="m-0 mt-2">
-                  To subscribe, contact RentaFlow. Once your payment is received, the add-on is switched on and step 2 opens here.
+                  Pay for it on the{" "}
+                  <Link to="/dashboard/staff/subscription" className="font-semibold text-brand-700 underline">
+                    Subscription
+                  </Link>{" "}
+                  page (choose &ldquo;Online Payments add-on&rdquo;). Once your payment is confirmed, step 2 opens here.
                 </p>
               </>
             )}
