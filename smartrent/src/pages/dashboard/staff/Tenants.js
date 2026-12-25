@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { FaArrowRight, FaChevronRight, FaIdCard, FaBuilding, FaDoorOpen, FaMapMarkerAlt, FaSearch, FaStore, FaTimes, FaUserPlus, FaWhatsapp } from "react-icons/fa";
 import DashboardShell from "../../../components/dashboard/DashboardShell";
@@ -150,13 +150,51 @@ function PropertyHeader({ property }) {
   );
 }
 
-function TenantPanel({ row, property }) {
+function SheetClose({ onClose }) {
+  return (
+    <button
+      type="button"
+      onClick={onClose}
+      aria-label="Close"
+      className={`absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-site-cream text-ink-600 hover:bg-[#F1E8D8] ${ring}`}
+    >
+      <FaTimes size={13} aria-hidden="true" />
+    </button>
+  );
+}
+
+// On phones the tenant card slides up over the list, so there's no
+// scrolling down to find it.
+function TenantSheet({ row, property, onClose }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end lg:hidden" role="dialog" aria-modal="true" aria-label="Tenant">
+      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-black/40 motion-safe:animate-[fade-in_200ms_ease-out]" />
+      <div className="relative max-h-[88vh] w-full overflow-y-auto rounded-t-[26px] bg-site-cream p-3 pb-6 shadow-[0_-12px_40px_rgba(0,0,0,0.25)] motion-safe:animate-[sheet-up_260ms_ease-out]">
+        <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-[#D9CFBD]" aria-hidden="true" />
+        <TenantPanel row={row} property={property} onClose={onClose} />
+      </div>
+    </div>
+  );
+}
+
+function TenantPanel({ row, property, onClose }) {
   if (!row) {
     return <div className={`${card} p-6 text-sm text-site-muted`}>Select a room to see the tenant&apos;s balance and quick actions.</div>;
   }
   if (!row.tenant) {
     return (
-      <div className={`${card} p-6`} aria-live="polite">
+      <div className={`${card} relative p-6`} aria-live="polite">
+        {onClose && <SheetClose onClose={onClose} />}
         <div className="text-xs font-semibold uppercase tracking-wide text-site-muted">{property?.name}</div>
         <h2 className="m-0 mt-1 font-display text-xl font-bold">
           {unitName(row.roomNumber, row.isStore)}
@@ -180,7 +218,8 @@ function TenantPanel({ row, property }) {
   const owes = Number(t.outstanding) > 0;
   const daysLate = t.isOverdue && t.daysUntilDue != null ? Math.abs(t.daysUntilDue) : null;
   return (
-    <div key={t.id} className={`${card} anim-pop p-6`} aria-live="polite">
+    <div key={t.id} className={`${card} anim-pop relative p-6`} aria-live="polite">
+      {onClose && <SheetClose onClose={onClose} />}
       {/* Property and room first, then the person. */}
       <div className="text-xs font-semibold uppercase tracking-wide text-site-muted">
         {property?.name} · {unitName(row.roomNumber, row.isStore)}
@@ -230,7 +269,7 @@ function TenantPanel({ row, property }) {
       </dl>
 
       <div className="mt-[18px] flex flex-col gap-2.5">
-        <Link to={`/dashboard/staff/tenants/${t.id}`} className={`flex min-h-[48px] items-center justify-center rounded-xl bg-brand-700 font-bold text-white transition motion-safe:hover:-translate-y-0.5 ${ring}`}>
+        <Link to={`/dashboard/staff/tenants/${t.id}?action=pay`} className={`flex min-h-[48px] items-center justify-center rounded-xl bg-brand-700 font-bold text-white transition motion-safe:hover:-translate-y-0.5 ${ring}`}>
           Record payment
         </Link>
         {t.phone && owes && (
@@ -260,6 +299,8 @@ export default function Tenants() {
   const [filter, setFilter] = useState("ALL");
   const [selectedRoomId, setSelectedRoomId] = useState(null);
   const panelRef = useRef(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const closeSheet = useCallback(() => setSheetOpen(false), []);
 
   useEffect(() => {
     propertiesApi
@@ -337,10 +378,7 @@ export default function Tenants() {
 
   function selectRow(id) {
     setSelectedRoomId(id);
-    if (window.matchMedia("(max-width: 1023px)").matches) {
-      const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      setTimeout(() => panelRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" }), 0);
-    }
+    setSheetOpen(window.matchMedia("(max-width: 1023px)").matches);
   }
 
   const totalTenants = tenants?.length ?? 0;
@@ -522,9 +560,10 @@ export default function Tenants() {
                     )}
                   </div>
 
-                  <div ref={panelRef} className="min-w-0 flex-[1_1_300px] scroll-mt-24 lg:sticky lg:top-24">
+                  <div ref={panelRef} className="hidden min-w-0 flex-[1_1_300px] scroll-mt-24 lg:sticky lg:top-24 lg:block">
                     <TenantPanel row={selected} property={property} />
                   </div>
+                  {sheetOpen && selected && <TenantSheet row={selected} property={property} onClose={closeSheet} />}
                 </div>
               </section>
             )

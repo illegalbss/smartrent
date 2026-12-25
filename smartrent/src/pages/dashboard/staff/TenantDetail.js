@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   FaArrowLeft,
   FaEdit,
@@ -494,38 +494,59 @@ function TenantHero({ tenant, photoUploading, onPhoto }) {
   );
 }
 
+// One rent-account card: the six key figures together, like a statement.
 function OverviewTab({ tenant }) {
-  const ps = tenant.paymentStatus;
+  const ps = tenant.paymentStatus || {};
+  const room = tenant.room;
+  const last = tenant.payments[0];
+  const owed = Number(ps.outstanding || 0);
+  const chip = rentChip(ps);
+  const statusTone = { PAID: "green", PARTIAL: "amber", OWING: "red" }[ps.lastPaymentStatus] || "ink";
+  const dueSub = ps.nextDueDate ? (ps.isOverdue ? `${Math.abs(ps.daysUntilDue)} days overdue` : ps.daysUntilDue === 0 ? "Due today" : `In ${ps.daysUntilDue} days`) : "Not set";
+  const figures = [
+    { icon: FaHome, label: "Rent", value: room ? formatNaira(room.rentAmount) : "—", sub: room ? `per ${FREQUENCY_LABEL[room.rentFrequency || "YEARLY"]}` : "No room" },
+    { icon: FaCheckCircle, label: "Amount paid", value: formatNaira(tenant.finance.totalCollected), sub: "All time", tone: "text-[#1F6B3A]" },
+    { icon: FaMoneyBillWave, label: "Balance", value: formatNaira(owed), sub: owed > 0 ? "Still to pay" : "Nothing owed", tone: owed > 0 ? "text-[#8A1C1C]" : "text-[#1F6B3A]" },
+    { icon: FaReceipt, label: "Last payment", value: last ? formatNaira(last.amount) : "—", sub: last ? formatDate(last.datePaid) : "No payments yet" },
+    { icon: FaCalendarAlt, label: "Next due", value: ps.nextDueDate ? formatDate(ps.nextDueDate) : "—", sub: dueSub, tone: ps.isOverdue ? "text-[#8A1C1C]" : "" },
+    {
+      icon: FaFileInvoiceDollar,
+      label: "Status",
+      value: <Badge tone={statusTone}>{ps.lastPaymentStatus ? PAYMENT_STATUS_LABEL[ps.lastPaymentStatus] || ps.lastPaymentStatus : "No payments"}</Badge>,
+      sub: "Latest payment",
+    },
+  ];
   return (
-    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
-      <StatCard
-        label="Rent"
-        value={tenant.room ? formatNairaCompact(tenant.room.rentAmount) : "—"}
-        title={tenant.room ? formatNaira(tenant.room.rentAmount) : undefined}
-        icon={FaHome}
-        sub={tenant.room ? `per ${FREQUENCY_LABEL[tenant.room.rentFrequency || "YEARLY"]}` : undefined}
-      />
-      <StatCard label="Amount Paid" value={formatNairaCompact(tenant.finance.totalCollected)} title={formatNaira(tenant.finance.totalCollected)} icon={FaCheckCircle} />
-      <StatCard label="Balance" value={formatNairaCompact(ps.outstanding)} title={formatNaira(ps.outstanding)} icon={FaMoneyBillWave} />
-      <StatCard
-        label="Last Payment"
-        value={tenant.payments[0] ? formatNairaCompact(tenant.payments[0].amount) : "—"}
-        title={tenant.payments[0] ? formatNaira(tenant.payments[0].amount) : undefined}
-        icon={FaCalendarAlt}
-        sub={tenant.payments[0] ? formatDate(tenant.payments[0].datePaid) : "No payments yet"}
-      />
-      <StatCard
-        label="Next due"
-        value={ps.nextDueDate ? new Date(ps.nextDueDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "—"}
-        title={ps.nextDueDate ? formatDate(ps.nextDueDate) : undefined}
-        icon={FaCalendarAlt}
-        sub={ps.nextDueDate ? `${new Date(ps.nextDueDate).getFullYear()} · ${ps.isOverdue ? `${Math.abs(ps.daysUntilDue)}d overdue` : `in ${ps.daysUntilDue}d`}` : ""}
-      />
-      <StatCard
-        label="Status"
-        value={ps.lastPaymentStatus ? PAYMENT_STATUS_LABEL[ps.lastPaymentStatus] || ps.lastPaymentStatus : "No payments"}
-        icon={FaMoneyBillWave}
-      />
+    <div className="anim-rise overflow-hidden rounded-[22px] border border-[#EFE6D6] bg-white shadow-[0_10px_30px_rgba(60,10,10,0.08)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-brand-700 to-[#4A0F0F] px-5 py-4 text-white sm:px-6">
+        <div className="min-w-0">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F3D9A0]">Rent account</div>
+          <div className="truncate font-display text-lg font-bold">
+            {room ? `${unitName(room.roomNumber, room.unitType === "COMMERCIAL")} · ${room.property.name}` : tenant.name}
+          </div>
+        </div>
+        <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold ring-1 ring-white/25">{chip.label}</span>
+      </div>
+      <dl className="m-0 grid grid-cols-2 lg:grid-cols-3">
+        {figures.map((f, i) => (
+          <div
+            key={f.label}
+            className={`anim-fade min-w-0 border-[#F3ECDF] px-4 py-4 sm:px-6 sm:py-5 ${i % 2 === 0 ? "border-r" : ""} lg:border-r ${(i + 1) % 3 === 0 ? "lg:border-r-0" : ""} ${i < figures.length - 2 ? "border-b" : ""} ${i < 3 ? "lg:border-b" : "lg:border-b-0"}`}
+            style={{ "--d": `${i * 60}ms` }}
+          >
+            <dt className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wide text-ink-400">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F6E7BC] text-brand-700">
+                <f.icon size={12} aria-hidden="true" />
+              </span>
+              <span className="truncate">{f.label}</span>
+            </dt>
+            <dd className="m-0 mt-2">
+              <div className={`break-words font-display text-[17px] font-bold leading-tight text-ink-900 sm:text-xl ${f.tone || ""}`}>{f.value}</div>
+              <div className="mt-0.5 truncate text-xs text-ink-500">{f.sub}</div>
+            </dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }
@@ -1159,6 +1180,14 @@ export default function TenantDetail() {
   }
 
   useEffect(load, [id]);
+
+  const [searchParams, setSearchParams] = useSearchParams();
+  useEffect(() => {
+    if (tenant && searchParams.get("action") === "pay") {
+      setPaymentModal({ mode: "add" });
+      setSearchParams({}, { replace: true });
+    }
+  }, [tenant, searchParams, setSearchParams]);
 
   async function handleEditSubmit(form) {
     setSubmitting(true);
