@@ -15,8 +15,8 @@ function onlinePaymentsAddonPricing() {
     currency: "NGN",
     monthly: positive(process.env.ADDON_ONLINE_PAYMENTS_MONTHLY, DEFAULTS.monthly),
     yearly: positive(process.env.ADDON_ONLINE_PAYMENTS_YEARLY, DEFAULTS.yearly),
-    // The landlord bears Paystack's fee; tenants pay exactly their rent.
-    feeNote: "Paystack's fee (1.5% + ₦100, at most ₦2,000) is deducted from each online rent payment before it reaches you. Tenants pay exactly their rent.",
+    // Rent settles to the landlord's own Paystack account, which takes its fee.
+    feeNote: "Rent goes straight into your own Paystack account. Paystack takes its own fee (about 1.5% + ₦100, at most ₦2,000) from each payment; tenants pay exactly their rent.",
   };
 }
 

@@ -1,9 +1,8 @@
 import { api } from "./client";
 
+// The landlord's Online Payments setup: add-on status and their own Paystack account.
 export const payoutApi = {
   status: () => api.get("/landlord/payout"),
-  banks: () => api.get("/landlord/payout/banks"),
-  resolveAccount: (accountNumber, bankCode) =>
-    api.get(`/landlord/payout/resolve-account?accountNumber=${encodeURIComponent(accountNumber)}&bankCode=${encodeURIComponent(bankCode)}`),
-  setup: (data) => api.post("/landlord/payout", data),
+  connectPaystack: (publicKey, secretKey) => api.post("/landlord/payout/paystack", { publicKey, secretKey }),
+  disconnectPaystack: () => api.delete("/landlord/payout/paystack"),
 };

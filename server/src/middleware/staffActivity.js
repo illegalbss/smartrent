@@ -352,11 +352,16 @@ const RULES = [
     summary: ({ pre }) => `Removed secretary ${pre?.name} (${pre?.email})`,
     entity: ({ p }) => p.secretaryId,
   }),
-  R("POST", "^/landlord/payout$", {
-    action: "PAYOUT_ACCOUNT_CHANGED",
+  // Never log the keys themselves — only which mode was connected.
+  R("POST", "^/landlord/payout/paystack$", {
+    action: "PAYSTACK_CONNECTED",
     category: "account",
-    summary: ({ body }) =>
-      `Changed the payout bank account — online rent now goes to ${body.businessName}, account ending ${String(body.accountNumber || "").slice(-4)}`,
+    summary: ({ body }) => `Connected a Paystack account for online rent (${/^sk_live_/.test(String(body.secretKey || "")) ? "live" : "test"} mode)`,
+  }),
+  R("DELETE", "^/landlord/payout/paystack$", {
+    action: "PAYSTACK_DISCONNECTED",
+    category: "account",
+    summary: () => "Disconnected the Paystack account — tenants can no longer pay rent online",
   }),
   R("POST", "^/auth/secretary/accept-invite$", {
     action: "SECRETARY_JOINED",

@@ -1,71 +1,62 @@
 import { useEffect, useState } from "react";
-import { FaCheckCircle, FaExclamationTriangle, FaWallet } from "react-icons/fa";
+import { FaCheckCircle, FaCopy, FaExternalLinkAlt, FaLock, FaUnlink, FaWallet } from "react-icons/fa";
 import DashboardShell from "../../../components/dashboard/DashboardShell";
 import { Card, Badge } from "../../../components/dashboard/UiKit";
 import FormField from "../../../components/FormField";
+import ConfirmDialog from "../../../components/ConfirmDialog";
 import { STAFF_NAV } from "../../../config/navigation";
 import { payoutApi } from "../../../api/payout";
 
-const ACCOUNT_TYPES = [
-  { value: "INDIVIDUAL", label: "Individual", nameLabel: "Full Name" },
-  { value: "ORGANIZATION", label: "Organization", nameLabel: "Organization Name" },
-];
+const naira = (n) => `₦${Number(n || 0).toLocaleString("en-NG")}`;
+
+function Step({ n, done, title, children }) {
+  return (
+    <Card>
+      <div className="flex items-start gap-4">
+        <span
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
+            done ? "bg-[#E3F2E7] text-[#1F6B3A]" : "bg-brand-700 text-white"
+          }`}
+          aria-hidden="true"
+        >
+          {done ? <FaCheckCircle size={16} /> : n}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="m-0 font-display text-lg font-bold text-site-text">{title}</h2>
+          <div className="mt-2 text-sm text-ink-600">{children}</div>
+        </div>
+      </div>
+    </Card>
+  );
+}
 
 export default function PayoutSetup() {
   const [status, setStatus] = useState(null);
-  const [banks, setBanks] = useState([]);
   const [error, setError] = useState("");
-  const [form, setForm] = useState({ accountType: "INDIVIDUAL", businessName: "", bankCode: "", accountNumber: "", rcNumber: "" });
-  const [resolvedName, setResolvedName] = useState("");
-  const [resolving, setResolving] = useState(false);
-  const [resolveError, setResolveError] = useState("");
+  const [keys, setKeys] = useState({ publicKey: "", secretKey: "" });
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   function load() {
     payoutApi
       .status()
-      .then((res) => {
-        setStatus(res.data);
-        if (res.data.accountType) {
-          setForm({
-            accountType: res.data.accountType,
-            businessName: res.data.payoutBusinessName || "",
-            bankCode: res.data.payoutBankCode || "",
-            accountNumber: res.data.payoutAccountNumber || "",
-            rcNumber: res.data.payoutRcNumber || "",
-          });
-        }
-      })
+      .then((res) => setStatus(res.data))
       .catch((err) => setError(err.message));
-    payoutApi.banks().then((res) => setBanks(res.data)).catch(() => {});
   }
   useEffect(load, []);
 
-  useEffect(() => {
-    setResolvedName("");
-    setResolveError("");
-    if (form.accountNumber.length !== 10 || !form.bankCode) return;
-    setResolving(true);
-    const t = setTimeout(() => {
-      payoutApi
-        .resolveAccount(form.accountNumber, form.bankCode)
-        .then((res) => setResolvedName(res.data.accountName))
-        .catch((err) => setResolveError(err.message))
-        .finally(() => setResolving(false));
-    }, 500);
-    return () => clearTimeout(t);
-  }, [form.accountNumber, form.bankCode]);
-
-  async function handleSubmit(e) {
+  async function handleConnect(e) {
     e.preventDefault();
     setSubmitting(true);
     setFormError("");
     setSuccessMsg("");
     try {
-      await payoutApi.setup(form);
-      setSuccessMsg("Payout details saved — online rent collection is now active for this account.");
+      await payoutApi.connectPaystack(keys.publicKey.trim(), keys.secretKey.trim());
+      setKeys({ publicKey: "", secretKey: "" });
+      setSuccessMsg("Your Paystack account is connected. Now add the webhook link below in Paystack.");
       load();
     } catch (err) {
       setFormError(err.message);
@@ -74,131 +65,180 @@ export default function PayoutSetup() {
     }
   }
 
-  const selectedType = ACCOUNT_TYPES.find((t) => t.value === form.accountType);
+  async function handleDisconnect() {
+    setConfirmDisconnect(false);
+    setError("");
+    try {
+      await payoutApi.disconnectPaystack();
+      setSuccessMsg("");
+      load();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  function copyWebhook() {
+    navigator.clipboard?.writeText(status.webhookUrl).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  }
+
+  const ready = status && status.addonActive && status.paystackUsable && status.onlinePaymentsLive;
 
   return (
-    <DashboardShell navItems={STAFF_NAV} title="Payout Setup" subtitle="How you get paid for rent collected online through RentaFlow">
-      {error && <div className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-600">{error}</div>}
-
-      {/* Online Payments add-on — only shown once online payments are switched on. */}
-      {status?.onlinePaymentsLive && status.addon && (
-        <div className="mb-5 rounded-xl border border-[#E8DFCF] bg-[#FBF7F0] p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-sm font-bold text-ink-900">Online Payments add-on</div>
-            {status.automaticPaymentsEnabled ? <Badge tone="green">Active</Badge> : <Badge tone="amber">Not active</Badge>}
-          </div>
-          <p className="mt-1.5 text-sm text-ink-600">
-            Let tenants pay rent online by card, transfer or USSD:{" "}
-            <b>₦{Number(status.addon.monthly).toLocaleString("en-NG")}/month</b> or <b>₦{Number(status.addon.yearly).toLocaleString("en-NG")}/year</b>.
-          </p>
-          <p className="mt-1 text-xs text-ink-500">{status.addon.feeNote}</p>
-          {!status.automaticPaymentsEnabled && (
-            <p className="mt-2 text-xs font-medium text-ink-600">To turn it on, contact RentaFlow. Manual payment recording keeps working either way.</p>
-          )}
-        </div>
-      )}
+    <DashboardShell navItems={STAFF_NAV} title="Online Payments" subtitle="Let tenants pay rent online, straight into your own Paystack account">
+      {error && <div className="mb-4 rounded-xl bg-[#FBE6E6] px-4 py-3 text-sm font-medium text-[#8A1C1C]">{error}</div>}
 
       {status && (
-        <div className="mb-5 flex items-center gap-3 rounded-xl border border-ink-100 bg-white p-5 shadow-card">
-          <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${status.payoutVerified ? "bg-green-50 text-green-600" : "bg-amber-50 text-amber-600"}`}>
-            {status.payoutVerified ? <FaCheckCircle size={18} /> : <FaExclamationTriangle size={18} />}
-          </span>
-          <div>
-            <div className="text-sm font-bold text-ink-900">
-              {status.payoutVerified ? "Payouts Verified" : "Setup Required"}
-            </div>
-            <p className="text-xs text-ink-500">
-              {status.payoutVerified
-                ? "Tenants and shop owners can pay their rent online — funds route directly to your bank account."
-                : "Online rent collection is blocked until this is completed. Manual payment recording still works normally."}
-            </p>
+        <div className="mx-auto max-w-3xl space-y-4">
+          {/* Where things stand, in one line. */}
+          <div
+            className={`flex items-start gap-3 rounded-xl px-4 py-3.5 text-sm font-medium ${
+              ready ? "bg-[#E3F2E7] text-[#1F6B3A]" : "bg-[#FFF1CC] text-[#6B4E00]"
+            }`}
+          >
+            <FaWallet size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <span>
+              {ready
+                ? `Online payments are on. Tenants see "Pay rent online" and the money goes straight into your Paystack account${status.paystackKeyMode === "test" ? " (TEST mode — no real money yet)" : ""}.`
+                : !status.addonActive
+                  ? "Online payments are optional. Until you set them up, you keep recording rent payments manually — everything else works as normal."
+                  : !status.paystackConnected
+                    ? "Your add-on is active. Connect your Paystack account below to start."
+                    : !status.onlinePaymentsLive
+                      ? "Your Paystack account is connected. RentaFlow hasn't switched online payments on yet — tenants will see “Pay rent online” as soon as it does."
+                      : "Your Paystack account needs attention — see below."}
+            </span>
           </div>
-          {status.payoutVerified && <Badge tone="green">✅ Verified</Badge>}
+
+          <Step n={1} done={status.addonActive} title="Subscribe to Online Payments">
+            {status.addonActive ? (
+              <p className="m-0">
+                <Badge tone="green">Active</Badge> <span className="ml-1">Your Online Payments add-on is active.</span>
+              </p>
+            ) : (
+              <>
+                <p className="m-0">
+                  Online rent payment is an add-on: <b>{naira(status.addon?.monthly)}/month</b> or <b>{naira(status.addon?.yearly)}/year</b>.
+                </p>
+                <p className="m-0 mt-2">
+                  To subscribe, contact RentaFlow. Once your payment is received, the add-on is switched on and step 2 opens here.
+                </p>
+              </>
+            )}
+            {status.addon?.feeNote && <p className="m-0 mt-2 text-xs text-ink-500">{status.addon.feeNote}</p>}
+          </Step>
+
+          <Step n={2} done={status.paystackUsable} title="Connect your own Paystack account">
+            {!status.addonActive ? (
+              <p className="m-0 text-ink-400">Opens after you subscribe in step 1.</p>
+            ) : status.paystackConnected ? (
+              <div className="space-y-3">
+                <p className="m-0 flex flex-wrap items-center gap-2">
+                  <Badge tone={status.paystackUsable ? "green" : "amber"}>{status.paystackUsable ? "Connected" : "Needs attention"}</Badge>
+                  <Badge tone={status.paystackKeyMode === "live" ? "brand" : "amber"}>{status.paystackKeyMode === "live" ? "Live mode" : "Test mode"}</Badge>
+                  <span className="font-mono text-xs text-ink-500">{status.paystackPublicKey?.slice(0, 12)}…{status.paystackPublicKey?.slice(-4)}</span>
+                </p>
+                {!status.paystackUsable && (
+                  <p className="m-0 rounded-lg bg-[#FFF1CC] px-3 py-2 text-xs text-[#6B4E00]">
+                    {status.paystackKeyMode === "live" && !status.liveKeysAllowed
+                      ? "Live keys aren't accepted yet — RentaFlow is still in test mode. Disconnect and connect your TEST keys for now."
+                      : "These keys can't be used any more. Disconnect, then connect your keys again."}
+                  </p>
+                )}
+                <button
+                  onClick={() => setConfirmDisconnect(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3.5 py-2 text-xs font-bold text-red-600 hover:bg-red-50"
+                >
+                  <FaUnlink size={11} aria-hidden="true" /> Disconnect Paystack
+                </button>
+              </div>
+            ) : (
+              <>
+                <ol className="m-0 mb-4 list-decimal space-y-1 pl-5">
+                  <li>
+                    Open or log in to your Paystack account at{" "}
+                    <a href="https://dashboard.paystack.com" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-brand-700 underline">
+                      dashboard.paystack.com <FaExternalLinkAlt size={9} aria-hidden="true" />
+                    </a>{" "}
+                    and finish Paystack&apos;s own verification there.
+                  </li>
+                  <li>
+                    Go to <b>Settings → API Keys &amp; Webhooks</b>.
+                  </li>
+                  <li>Copy your <b>Public key</b> and <b>Secret key</b> and paste them here.</li>
+                </ol>
+                {!status.liveKeysAllowed && (
+                  <p className="m-0 mb-3 rounded-lg bg-[#FFF1CC] px-3 py-2 text-xs text-[#6B4E00]">
+                    RentaFlow is in <b>test mode</b> for now: use your Paystack <b>TEST</b> keys (they start with pk_test_ and sk_test_). No real money moves in test mode.
+                  </p>
+                )}
+                <form onSubmit={handleConnect} autoComplete="off">
+                  <FormField
+                    label="Public key"
+                    name="publicKey"
+                    placeholder="pk_test_… or pk_live_…"
+                    value={keys.publicKey}
+                    onChange={(e) => setKeys((k) => ({ ...k, publicKey: e.target.value }))}
+                    required
+                  />
+                  <FormField
+                    label="Secret key"
+                    name="secretKey"
+                    type="password"
+                    placeholder="sk_test_… or sk_live_…"
+                    value={keys.secretKey}
+                    onChange={(e) => setKeys((k) => ({ ...k, secretKey: e.target.value }))}
+                    required
+                  />
+                  <p className="m-0 mb-4 flex items-start gap-2 text-xs text-ink-500">
+                    <FaLock size={11} className="mt-0.5 shrink-0" aria-hidden="true" />
+                    Your secret key is checked with Paystack, then stored encrypted. Nobody — not your secretary, not RentaFlow staff — can see it again.
+                  </p>
+                  {formError && <p className="mb-3 text-sm font-medium text-red-500">{formError}</p>}
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-brand-700 px-5 text-sm font-bold text-white hover:bg-brand-800 disabled:opacity-60"
+                  >
+                    <FaWallet size={13} aria-hidden="true" /> {submitting ? "Checking with Paystack…" : "Connect Paystack"}
+                  </button>
+                </form>
+              </>
+            )}
+            {successMsg && <p className="m-0 mt-3 text-sm font-medium text-[#1F6B3A]">{successMsg}</p>}
+          </Step>
+
+          {status.addonActive && status.paystackConnected && (
+            <Step n={3} done={false} title="Add this webhook link in Paystack">
+              <p className="m-0">
+                In Paystack, under <b>Settings → API Keys &amp; Webhooks</b>, paste this into <b>Webhook URL</b> (for the same mode — test or live) and save.
+                It lets bank-transfer and USSD payments be recorded even if the tenant closes the page.
+              </p>
+              <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                <code className="block min-w-0 flex-1 break-all rounded-lg bg-ink-50 px-3 py-2 text-xs text-ink-700">{status.webhookUrl}</code>
+                <button
+                  onClick={copyWebhook}
+                  className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-ink-200 px-3.5 text-xs font-bold text-ink-700 hover:border-brand-300"
+                >
+                  <FaCopy size={11} aria-hidden="true" /> {copied ? "Copied" : "Copy link"}
+                </button>
+              </div>
+            </Step>
+          )}
         </div>
       )}
 
-      <Card title="Payout Details">
-        <p className="mb-4 text-xs text-ink-500">
-          100% of rent collected online is routed directly to the account below — RentaFlow takes no cut of your
-          rent payments.
-        </p>
-
-        <div className="mb-4">
-          <label className="mb-1.5 block text-sm font-semibold text-ink-700">Account Type</label>
-          <div className="grid grid-cols-2 gap-2">
-            {ACCOUNT_TYPES.map((t) => (
-              <button
-                key={t.value}
-                type="button"
-                onClick={() => setForm((f) => ({ ...f, accountType: t.value }))}
-                className={`rounded-xl border py-2.5 text-sm font-bold transition ${
-                  form.accountType === t.value ? "border-brand-500 bg-brand-50 text-brand-700" : "border-ink-200 text-ink-500 hover:border-brand-300"
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <form onSubmit={handleSubmit}>
-          <FormField
-            label={selectedType.nameLabel}
-            name="businessName"
-            value={form.businessName}
-            onChange={(e) => setForm((f) => ({ ...f, businessName: e.target.value }))}
-            required
-          />
-
-          <div className="mb-4">
-            <label className="mb-1.5 block text-sm font-semibold text-ink-700">Bank</label>
-            <select
-              value={form.bankCode}
-              onChange={(e) => setForm((f) => ({ ...f, bankCode: e.target.value }))}
-              className="w-full rounded-xl border border-ink-200 bg-ink-50 px-3.5 py-3 text-sm text-ink-900 outline-none focus:border-brand-500 focus:bg-white"
-              required
-            >
-              <option value="">Select your bank</option>
-              {banks.map((b) => (
-                <option key={b.code} value={b.code}>{b.name}</option>
-              ))}
-            </select>
-          </div>
-
-          <FormField
-            label="Account Number"
-            name="accountNumber"
-            value={form.accountNumber}
-            onChange={(e) => setForm((f) => ({ ...f, accountNumber: e.target.value.replace(/\D/g, "").slice(0, 10) }))}
-            required
-          />
-          {resolving && <p className="-mt-3 mb-4 text-xs text-ink-400">Verifying account…</p>}
-          {resolvedName && (
-            <p className="-mt-3 mb-4 text-xs font-semibold text-green-600">Account name: {resolvedName}</p>
-          )}
-          {resolveError && <p className="-mt-3 mb-4 text-xs font-medium text-red-500">{resolveError}</p>}
-
-          {form.accountType === "ORGANIZATION" && (
-            <FormField
-              label="RC/CAC Number (optional)"
-              name="rcNumber"
-              value={form.rcNumber}
-              onChange={(e) => setForm((f) => ({ ...f, rcNumber: e.target.value }))}
-            />
-          )}
-
-          {formError && <p className="mb-4 text-sm font-medium text-red-500">{formError}</p>}
-          {successMsg && <p className="mb-4 text-sm font-medium text-green-600">{successMsg}</p>}
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="inline-flex items-center gap-2 rounded-xl bg-brand-500 px-5 py-3 text-sm font-bold text-white shadow-card transition hover:bg-brand-600 disabled:opacity-60"
-          >
-            <FaWallet size={13} /> {submitting ? "Saving…" : status?.payoutVerified ? "Update Payout Details" : "Activate Online Rent Collection"}
-          </button>
-        </form>
-      </Card>
+      <ConfirmDialog
+        open={confirmDisconnect}
+        title="Disconnect Paystack?"
+        body="Tenants will stop seeing “Pay rent online” straight away. Payments already recorded are kept. You can connect again any time."
+        confirmLabel="Disconnect"
+        danger
+        onConfirm={handleDisconnect}
+        onCancel={() => setConfirmDisconnect(false)}
+      />
     </DashboardShell>
   );
 }

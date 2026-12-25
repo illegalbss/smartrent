@@ -2,8 +2,14 @@ const crypto = require("crypto");
 const prisma = require("../config/prisma");
 const { resolveCoverage } = require("../services/paymentDates");
 const { paystackRequest } = require("../services/paystackClient");
+const { PAYSTACK_FIELDS, landlordPaystack, landlordCanCollectOnline } = require("../services/paymentsSwitch");
 
-const PAYSTACK_BASE = "https://api.paystack.co";
+// Rent goes straight into the LANDLORD's own Paystack account: every call
+// below uses that landlord's keys, never a platform-wide key.
+async function paystackFor(landlordId) {
+  const landlord = await prisma.landlord.findUnique({ where: { id: landlordId }, select: PAYSTACK_FIELDS });
+  return { landlord, keys: landlordPaystack(landlord) };
+}
 const PAYSTACK_INTERVAL = { MONTHLY: "monthly", QUARTERLY: "quarterly", YEARLY: "annually" };
 
 function toJsonSafe(value) {
@@ -14,13 +20,18 @@ function toJsonSafe(value) {
 // first time a tenant opts into recurring billing at that rent/frequency.
 // NOTE: unverified against a live Paystack account — built against Paystack's
 // documented Plan API shape (see server/README or the session notes on why).
-async function getOrCreatePlanCode(amountNaira, rentFrequency) {
+async function getOrCreatePlanCode(amountNaira, rentFrequency, secretKey) {
   const interval = PAYSTACK_INTERVAL[rentFrequency] || "annually";
-  const result = await paystackRequest("POST", "/plan", {
-    name: `RentaFlow Rent — ${interval} — NGN${amountNaira}`,
-    amount: Math.round(amountNaira * 100),
-    interval,
-  });
+  const result = await paystackRequest(
+    "POST",
+    "/plan",
+    {
+      name: `RentaFlow Rent — ${interval} — NGN${amountNaira}`,
+      amount: Math.round(amountNaira * 100),
+      interval,
+    },
+    { secretKey }
+  );
   if (!result.ok) return null;
   return result.data.plan_code;
 }
@@ -58,21 +69,18 @@ async function initializePayment(req, res, next) {
       return res.status(409).json({ success: false, error: "You are not currently assigned to a room." });
     }
 
-    const landlord = await prisma.landlord.findUnique({
-      where: { id: tenant.landlordId },
-      select: { paystackSubaccountCode: true, automaticPaymentsEnabled: true },
-    });
+    const { landlord, keys } = await paystackFor(tenant.landlordId);
     if (!landlord?.automaticPaymentsEnabled) {
       return res.status(409).json({
         success: false,
-        error: "Online rent collection isn't enabled for this account. Ask your landlord to request the Automatic Payments add-on.",
+        error: "Online rent payment isn't available for this property. Please pay your landlord directly.",
         code: "ADDON_NOT_ENABLED",
       });
     }
-    if (!landlord.paystackSubaccountCode) {
+    if (!keys || !landlordCanCollectOnline(landlord)) {
       return res.status(409).json({
         success: false,
-        error: "Online rent collection isn't set up for this property yet. Contact your landlord.",
+        error: "Online rent payment isn't set up for this property yet. Please pay your landlord directly.",
         code: "PAYOUT_NOT_CONFIGURED",
       });
     }
@@ -91,16 +99,12 @@ async function initializePayment(req, res, next) {
       },
     });
 
-    // Subaccount is created with percentage_charge: 0 — RentaFlow takes no
-    // cut of rent payments. Revenue comes from the flat annual license fee
-    // (and, once requested, the separate Automatic Payments add-on) instead.
-    // bearer "subaccount": the landlord bears Paystack's fee, so the tenant
-    // pays exactly their rent.
-    const splitParams = { subaccount: landlord.paystackSubaccountCode, bearer: "subaccount" };
-
+    // The payment goes to the landlord's own Paystack account; Paystack's fee
+    // comes out of what the landlord receives, so the tenant pays exactly
+    // their rent. RentaFlow takes no cut.
     let planCode;
     if (req.body?.enableRecurring) {
-      planCode = await getOrCreatePlanCode(rentAmountNaira, tenant.room.rentFrequency);
+      planCode = await getOrCreatePlanCode(rentAmountNaira, tenant.room.rentFrequency, keys.secretKey);
     }
 
     res.json({
@@ -109,8 +113,8 @@ async function initializePayment(req, res, next) {
         reference,
         amount: amountKobo,
         email: paystackEmailFor(tenant),
-        publicKey: process.env.PAYSTACK_PUBLIC_KEY,
-        ...splitParams,
+        publicKey: keys.publicKey,
+        testMode: keys.mode === "test",
         ...(planCode && { plan: planCode }),
       },
     });
@@ -124,30 +128,27 @@ async function initializePayment(req, res, next) {
 // idempotent (a reference already recorded is a no-op) so whichever path
 // reaches it first wins and the other becomes harmless.
 // `forTenantId` (browser path): a tenant may only confirm their own payment.
-async function finalizePayment(reference, { forTenantId } = {}) {
+// `forLandlordId` (webhook path): only that landlord's own payments, since the
+// webhook was authenticated with that landlord's key.
+async function finalizePayment(reference, { forTenantId, forLandlordId } = {}) {
   const txnRecord = await prisma.paystackTransaction.findUnique({ where: { reference } });
   if (!txnRecord) return { ok: false, status: 404, error: "Unknown transaction reference." };
   if (forTenantId && txnRecord.tenantId !== forTenantId) return { ok: false, status: 404, error: "Unknown transaction reference." };
+  if (forLandlordId && txnRecord.landlordId !== forLandlordId) return { ok: false, status: 404, error: "Unknown transaction reference." };
 
   // Already recorded (by the webhook or an earlier confirm): never record twice.
   const existing = await prisma.payment.findUnique({ where: { paystackReference: reference } });
   if (existing) return { ok: true, payment: existing };
 
-  let paystackRes;
-  try {
-    paystackRes = await fetch(`${PAYSTACK_BASE}/transaction/verify/${encodeURIComponent(reference)}`, {
-      headers: { Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}` },
-    });
-  } catch {
-    return { ok: false, status: 502, error: "Could not reach Paystack. Please try again." };
+  // Verify with the landlord's own Paystack account — the one that was paid.
+  const { keys } = await paystackFor(txnRecord.landlordId);
+  if (!keys) return { ok: false, status: 409, error: "Your landlord's Paystack account isn't connected, so this payment can't be confirmed yet. Please contact your landlord." };
+  const verified = await paystackRequest("GET", `/transaction/verify/${encodeURIComponent(reference)}`, null, { secretKey: keys.secretKey });
+  if (!verified.ok) {
+    return { ok: false, status: 502, error: verified.error || "Unable to verify transaction with Paystack." };
   }
 
-  const paystackJson = await paystackRes.json().catch(() => null);
-  if (!paystackRes.ok || !paystackJson?.status) {
-    return { ok: false, status: 502, error: paystackJson?.message || "Unable to verify transaction with Paystack." };
-  }
-
-  const txn = paystackJson.data;
+  const txn = verified.data;
   if (txn.status !== "success") {
     return { ok: false, status: 402, error: `Payment was not successful (status: ${txn.status}).` };
   }
@@ -252,13 +253,14 @@ async function verifyPayment(req, res, next) {
   }
 }
 
-async function handleSubscriptionEvent(event) {
+async function handleSubscriptionEvent(event, landlordId) {
   const data = event.data;
   if (!data) return;
 
   if (event.event === "subscription.create") {
     const tenant = await findTenantByPaystackEmail(data.customer?.email);
-    if (!tenant) return;
+    // Only this landlord's tenants: the event was signed with their key.
+    if (!tenant || tenant.landlordId !== landlordId) return;
     await prisma.tenantSubscription.upsert({
       where: { tenantId: tenant.id },
       create: {
@@ -278,15 +280,15 @@ async function handleSubscriptionEvent(event) {
   }
 
   if (event.event === "subscription.disable" || event.event === "subscription.not_renew") {
-    const sub = await prisma.tenantSubscription.findUnique({ where: { subscriptionCode: data.subscription_code } });
-    if (sub) await prisma.tenantSubscription.update({ where: { id: sub.id }, data: { status: "DISABLED" } });
+    const sub = await prisma.tenantSubscription.findUnique({ where: { subscriptionCode: data.subscription_code }, include: { tenant: { select: { landlordId: true } } } });
+    if (sub && sub.tenant.landlordId === landlordId) await prisma.tenantSubscription.update({ where: { id: sub.id }, data: { status: "DISABLED" } });
   }
 
   if (event.event === "invoice.payment_failed") {
     const subCode = data.subscription?.subscription_code;
     if (!subCode) return;
-    const sub = await prisma.tenantSubscription.findUnique({ where: { subscriptionCode: subCode } });
-    if (sub) await prisma.tenantSubscription.update({ where: { id: sub.id }, data: { status: "ATTENTION" } });
+    const sub = await prisma.tenantSubscription.findUnique({ where: { subscriptionCode: subCode }, include: { tenant: { select: { landlordId: true } } } });
+    if (sub && sub.tenant.landlordId === landlordId) await prisma.tenantSubscription.update({ where: { id: sub.id }, data: { status: "ATTENTION" } });
   }
 }
 
@@ -296,16 +298,21 @@ async function handleSubscriptionEvent(event) {
 // tenant can close the tab right after getting their transfer details and
 // the payment still lands here once they actually pay. Also handles
 // recurring-subscription lifecycle events (create/disable/failed charge).
+// Each landlord's Paystack account calls its own URL:
+// /paystack/webhook/<landlordId> — checked with that landlord's secret key.
 async function handleWebhook(req, res) {
   try {
+    const landlordId = String(req.params.landlordId || "");
     const signature = req.headers["x-paystack-signature"];
-    if (!process.env.PAYSTACK_SECRET_KEY || !signature || !req.rawBody) {
+    if (!landlordId || !signature || !req.rawBody) {
       return res.sendStatus(401);
     }
+    const { keys } = await paystackFor(landlordId);
+    if (!keys) return res.sendStatus(401);
 
-    // Paystack signs the exact request bytes with our secret key (HMAC-SHA512).
-    // Constant-time comparison so the check can't be probed by timing.
-    const expected = Buffer.from(crypto.createHmac("sha512", process.env.PAYSTACK_SECRET_KEY).update(req.rawBody).digest("hex"), "utf8");
+    // Paystack signs the exact request bytes with the account's secret key
+    // (HMAC-SHA512). Constant-time comparison so it can't be probed by timing.
+    const expected = Buffer.from(crypto.createHmac("sha512", keys.secretKey).update(req.rawBody).digest("hex"), "utf8");
     const given = Buffer.from(String(signature), "utf8");
     if (expected.length !== given.length || !crypto.timingSafeEqual(expected, given)) {
       return res.sendStatus(401);
@@ -313,10 +320,10 @@ async function handleWebhook(req, res) {
 
     const event = req.body;
     if (event.event === "charge.success" && event.data?.reference) {
-      const result = await finalizePayment(event.data.reference);
+      const result = await finalizePayment(event.data.reference, { forLandlordId: landlordId });
       if (!result.ok) console.error("Webhook payment finalize failed:", result.error);
     } else if (event.event?.startsWith("subscription.") || event.event === "invoice.payment_failed") {
-      await handleSubscriptionEvent(event).catch((err) => console.error("Webhook subscription handling failed:", err));
+      await handleSubscriptionEvent(event, landlordId).catch((err) => console.error("Webhook subscription handling failed:", err));
     }
     res.sendStatus(200);
   } catch (err) {

@@ -16,8 +16,9 @@ router.post(
   verifyPayment
 );
 
-// No auth middleware — Paystack calls this directly. The HMAC signature
-// check inside handleWebhook is what authenticates the request instead.
-router.post("/paystack/webhook", requireOnlinePayments, handleWebhook);
+// No auth middleware — each landlord's Paystack account calls its own URL
+// directly. The HMAC signature check (with that landlord's secret key)
+// inside handleWebhook is what authenticates the request instead.
+router.post("/paystack/webhook/:landlordId", requireOnlinePayments, handleWebhook);
 
 module.exports = router;

@@ -1,15 +1,16 @@
-// Thin wrapper around Paystack's REST API — every call goes through here so
-// auth headers and error shape stay consistent across subaccount setup,
-// transaction init/verify, plans, and subscriptions.
+// Thin wrapper around Paystack's REST API. Every call is made with the
+// LANDLORD's own secret key (each landlord connects their own Paystack
+// account, so rent settles straight to them) — pass it as `secretKey`.
 const PAYSTACK_BASE = "https://api.paystack.co";
 
-async function paystackRequest(method, path, body) {
+async function paystackRequest(method, path, body, { secretKey } = {}) {
+  if (!secretKey) return { ok: false, status: 409, error: "Paystack isn't connected for this account." };
   let res;
   try {
     res = await fetch(`${PAYSTACK_BASE}${path}`, {
       method,
       headers: {
-        Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
+        Authorization: `Bearer ${secretKey}`,
         "Content-Type": "application/json",
       },
       body: body ? JSON.stringify(body) : undefined,
@@ -25,4 +26,4 @@ async function paystackRequest(method, path, body) {
   return { ok: true, status: res.status, data: json.data, json };
 }
 
-module.exports = { paystackRequest };
+module.exports = { paystackRequest, PAYSTACK_BASE };

@@ -647,22 +647,23 @@ export default function StaffDashboard() {
     >
       {error && <div className="mb-4 rounded-xl bg-[#FBE6E6] px-4 py-3 text-sm font-medium text-[#8A1C1C]">{error}</div>}
 
-      {payoutStatus && !payoutStatus.payoutVerified && (
+      {/* Only landlords who subscribed to Online Payments see these, and only once RentaFlow has switched payments on. */}
+      {payoutStatus?.onlinePaymentsLive && payoutStatus.addonActive && !payoutStatus.paystackUsable && (
         <Link
           to="/dashboard/staff/payout-setup"
           className={`mb-4 flex items-center gap-3 rounded-xl bg-[#FFF1CC] px-4 py-3.5 text-sm font-medium text-[#6B4E00] transition hover:bg-[#FBE7A8] ${ring}`}
         >
           <FaExclamationTriangle size={16} className="shrink-0" aria-hidden="true" />
           <span className="flex-1">
-            <span className="font-bold">Payout setup required</span> — online rent collection is blocked until you add your bank details.
+            <span className="font-bold">Connect your Paystack account</span> — tenants can&apos;t pay rent online until you do.
           </span>
           <FaArrowRight size={12} className="shrink-0" aria-hidden="true" />
         </Link>
       )}
-      {payoutStatus?.payoutVerified && (
+      {payoutStatus?.onlinePaymentsLive && payoutStatus.addonActive && payoutStatus.paystackUsable && (
         <div className="mb-4 flex items-center gap-3 rounded-xl bg-[#E3F2E7] px-4 py-3.5 text-sm font-medium text-[#1F6B3A]">
           <FaCheckCircle size={16} className="shrink-0" aria-hidden="true" />
-          <span>Payouts verified — tenants and shop owners can pay rent online.</span>
+          <span>Online payments are on — tenants can pay rent straight into your Paystack account.</span>
         </div>
       )}
 

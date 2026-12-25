@@ -37,7 +37,7 @@ export const STAFF_NAV = [
   { to: "/dashboard/staff/house-rules", label: "House Rules", icon: FaBook },
   { to: "/dashboard/staff/history", label: "History log", icon: FaHistory },
   { to: "/dashboard/staff/secretaries", label: "Secretaries", icon: FaUserTie, landlordOnly: true },
-  { to: "/dashboard/staff/payout-setup", label: "Payout Setup", icon: FaWallet, landlordOnly: true },
+  { to: "/dashboard/staff/payout-setup", label: "Online Payments", icon: FaWallet, landlordOnly: true },
   { to: "/dashboard/staff/settings", label: "Settings", icon: FaCog },
 ];
 

@@ -6,7 +6,8 @@ const { isSubscriptionBlocked, subscriptionBlockedMessage } = require("../servic
 const { logLoginAttempt } = require("../services/activityLog");
 
 function sanitize(landlord) {
-  const { passwordHash, ...rest } = landlord;
+  // Never send password hashes or payment keys to a browser.
+  const { passwordHash, paystackSecretKeyEnc, ...rest } = landlord;
   return rest;
 }
 

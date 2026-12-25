@@ -250,6 +250,13 @@ model Landlord {
   payoutRcNumber         String?              @map("payout_rc_number")
   paystackSubaccountCode String?              @map("paystack_subaccount_code")
   payoutVerified         Boolean              @default(false) @map("payout_verified")
+  // The landlord's OWN Paystack account: tenants' rent goes straight into it.
+  // The secret key is stored encrypted (services/secretBox.js) and is never
+  // sent to any browser. Mode is "test" or "live", taken from the key prefix.
+  paystackPublicKey      String?              @map("paystack_public_key")
+  paystackSecretKeyEnc   String?              @map("paystack_secret_key_enc")
+  paystackKeyMode        String?              @map("paystack_key_mode")
+  paystackConnectedAt    DateTime?            @map("paystack_connected_at")
 
   // Automatic (online) tenant/shop-owner payments — a separate flat-annual
   // add-on, off by default. Super Admin flips this on once a landlord

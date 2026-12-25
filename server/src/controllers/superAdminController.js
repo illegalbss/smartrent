@@ -8,7 +8,8 @@ const prisma = require("../config/prisma");
 const STORAGE_WARNING_THRESHOLD = 80;
 
 function sanitizeLandlord(landlord) {
-  const { passwordHash, ...rest } = landlord;
+  // Never send password hashes or payment keys to a browser.
+  const { passwordHash, paystackSecretKeyEnc, ...rest } = landlord;
   return rest;
 }
 

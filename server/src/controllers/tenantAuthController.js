@@ -3,7 +3,7 @@ const { validationResult } = require("express-validator");
 const prisma = require("../config/prisma");
 const { signToken } = require("../utils/jwt");
 const { tenantAccountStatus } = require("../services/accounts");
-const { onlinePaymentsReady } = require("../services/paymentsSwitch");
+const { PAYSTACK_FIELDS, landlordCanCollectOnline } = require("../services/paymentsSwitch");
 const { normalizePhone, looksLikeEmail } = require("../utils/phone");
 
 function sanitize(tenant) {
@@ -96,14 +96,11 @@ async function getProfile(req, res, next) {
 
     const { ledger, ...paymentStatus } = tenantAccountStatus(tenant);
 
-    // Only offer "Pay rent online" when it can actually work: the landlord has
-    // the add-on, a payout account, and real Paystack keys are configured.
-    const landlord = await prisma.landlord.findUnique({
-      where: { id: tenant.landlordId },
-      select: { automaticPaymentsEnabled: true, paystackSubaccountCode: true },
-    });
-    // Off unless PAYMENTS_ENABLED=true with valid Paystack keys (see services/paymentsSwitch.js).
-    const onlinePaymentsAvailable = Boolean(landlord?.automaticPaymentsEnabled && landlord?.paystackSubaccountCode && onlinePaymentsReady());
+    // Only offer "Pay rent online" when it can actually work: payments are on,
+    // the landlord has the add-on, and has connected their own Paystack
+    // account (see services/paymentsSwitch.js).
+    const landlord = await prisma.landlord.findUnique({ where: { id: tenant.landlordId }, select: PAYSTACK_FIELDS });
+    const onlinePaymentsAvailable = landlordCanCollectOnline(landlord);
 
     const { payments, ...tenantFields } = tenant;
     res.json({ success: true, data: { ...sanitize(tenantFields), paymentStatus, onlinePaymentsAvailable } });

@@ -1,108 +1,105 @@
 const prisma = require("../config/prisma");
 const { paystackRequest } = require("../services/paystackClient");
 const { onlinePaymentsAddonPricing } = require("../services/addonPricing");
-const { onlinePaymentsReady } = require("../services/paymentsSwitch");
+const { seal } = require("../services/secretBox");
+const { paymentsEnabled, liveKeysAllowed, keyMode, PAYSTACK_FIELDS, landlordPaystack } = require("../services/paymentsSwitch");
 
+// Where Paystack should send payment notifications for this landlord. The
+// landlord pastes it into their own Paystack dashboard.
+function webhookUrlFor(req, landlordId) {
+  const base = process.env.PUBLIC_API_URL || `${(req.headers["x-forwarded-proto"] || req.protocol).split(",")[0]}://${req.get("host")}`;
+  return `${base.replace(/\/+$/, "")}/api/v1/paystack/webhook/${landlordId}`;
+}
+
+// Status for the Online Payments page. Never includes the secret key.
 async function getPayoutStatus(req, res, next) {
   try {
-    const landlord = await prisma.landlord.findUnique({
-      where: { id: req.auth.id },
-      select: {
-        accountType: true,
-        payoutBusinessName: true,
-        payoutBankCode: true,
-        payoutAccountNumber: true,
-        payoutRcNumber: true,
-        paystackSubaccountCode: true,
-        payoutVerified: true,
-        automaticPaymentsEnabled: true,
+    const landlord = await prisma.landlord.findUnique({ where: { id: req.auth.id }, select: PAYSTACK_FIELDS });
+    const usable = landlordPaystack(landlord);
+    res.json({
+      success: true,
+      data: {
+        addonActive: Boolean(landlord?.automaticPaymentsEnabled),
+        addon: onlinePaymentsAddonPricing(),
+        paystackConnected: Boolean(landlord?.paystackPublicKey && landlord?.paystackSecretKeyEnc),
+        paystackUsable: Boolean(usable),
+        paystackKeyMode: landlord?.paystackKeyMode || null,
+        paystackPublicKey: landlord?.paystackPublicKey || null,
+        paystackConnectedAt: landlord?.paystackConnectedAt || null,
+        webhookUrl: webhookUrlFor(req, req.auth.id),
+        onlinePaymentsLive: paymentsEnabled(),
+        liveKeysAllowed: liveKeysAllowed(),
       },
     });
-    // Add-on price and whether online payments are switched on at all
-    // (PAYMENTS_ENABLED) — the add-on card is only shown when they are.
-    res.json({ success: true, data: { ...landlord, addon: onlinePaymentsAddonPricing(), onlinePaymentsLive: onlinePaymentsReady() } });
   } catch (err) {
     next(err);
   }
 }
 
-// Nigerian bank list, for the payout setup bank-selection dropdown.
-async function listBanks(req, res, next) {
+// Landlord connects their own Paystack account by pasting its API keys. The
+// secret key is checked with Paystack, then stored encrypted.
+async function connectPaystack(req, res, next) {
   try {
-    const result = await paystackRequest("GET", "/bank?country=nigeria&currency=NGN");
-    if (!result.ok) return res.status(result.status).json({ success: false, error: result.error });
-    res.json({ success: true, data: result.data.map((b) => ({ name: b.name, code: b.code })) });
-  } catch (err) {
-    next(err);
-  }
-}
-
-// Verifies the account number/bank pair resolves to a real account before we
-// create the subaccount — catches typos before money starts flowing there.
-async function resolveAccount(req, res, next) {
-  try {
-    const { accountNumber, bankCode } = req.query;
-    if (!accountNumber || !bankCode) {
-      return res.status(400).json({ success: false, error: "accountNumber and bankCode are required." });
-    }
-    const result = await paystackRequest("GET", `/bank/resolve?account_number=${encodeURIComponent(accountNumber)}&bank_code=${encodeURIComponent(bankCode)}`);
-    if (!result.ok) return res.status(result.status).json({ success: false, error: result.error || "Could not verify this account." });
-    res.json({ success: true, data: { accountName: result.data.account_name } });
-  } catch (err) {
-    next(err);
-  }
-}
-
-// Sets up (or replaces) how this landlord gets paid — creates a Paystack
-// Subaccount with percentage_charge: 0, since RentaFlow doesn't take a cut
-// of rent payments under the flat-annual-license model. This still routes
-// settlement directly to the landlord's own bank account, just with no fee.
-async function setupPayout(req, res, next) {
-  try {
-    const { accountType, businessName, bankCode, accountNumber, rcNumber } = req.body;
-    if (!accountType || !businessName || !bankCode || !accountNumber) {
-      return res.status(400).json({
+    const landlord = await prisma.landlord.findUnique({ where: { id: req.auth.id }, select: { automaticPaymentsEnabled: true } });
+    if (!landlord?.automaticPaymentsEnabled) {
+      return res.status(403).json({
         success: false,
-        error: "Account type, business/full name, bank, and account number are all required.",
+        error: "Subscribe to the Online Payments add-on first. Once it's active you can connect your Paystack account.",
+        code: "ADDON_NOT_ENABLED",
       });
     }
-    if (!["INDIVIDUAL", "ORGANIZATION"].includes(accountType)) {
-      return res.status(400).json({ success: false, error: "Invalid account type." });
+
+    const publicKey = String(req.body?.publicKey || "").trim();
+    const secretKey = String(req.body?.secretKey || "").trim();
+    const pkMode = keyMode(publicKey, "pk");
+    const skMode = keyMode(secretKey, "sk");
+    if (!pkMode) return res.status(400).json({ success: false, error: "That doesn't look like a Paystack public key (it starts with pk_test_ or pk_live_)." });
+    if (!skMode) return res.status(400).json({ success: false, error: "That doesn't look like a Paystack secret key (it starts with sk_test_ or sk_live_)." });
+    if (pkMode !== skMode) {
+      return res.status(400).json({ success: false, error: "Both keys must be from the same mode — either both test keys or both live keys." });
+    }
+    if (skMode === "live" && !liveKeysAllowed()) {
+      return res.status(400).json({
+        success: false,
+        error: "Live keys aren't accepted yet — RentaFlow is still in test mode. Use your Paystack TEST keys for now.",
+      });
     }
 
-    const result = await paystackRequest("POST", "/subaccount", {
-      business_name: businessName,
-      settlement_bank: bankCode,
-      account_number: accountNumber,
-      percentage_charge: 0,
-    });
-    if (!result.ok) return res.status(result.status).json({ success: false, error: result.error || "Could not set up payouts with Paystack." });
+    // Prove the secret key works (and belongs to a real Paystack account).
+    const check = await paystackRequest("GET", "/balance", null, { secretKey });
+    if (!check.ok) {
+      return res.status(400).json({
+        success: false,
+        error: check.status === 401 ? "Paystack rejected this secret key. Copy it again from Settings → API Keys & Webhooks." : check.error,
+      });
+    }
 
-    const landlord = await prisma.landlord.update({
+    await prisma.landlord.update({
       where: { id: req.auth.id },
       data: {
-        accountType,
-        payoutBusinessName: businessName,
-        payoutBankCode: bankCode,
-        payoutAccountNumber: accountNumber,
-        payoutRcNumber: rcNumber || null,
-        paystackSubaccountCode: result.data.subaccount_code,
-        payoutVerified: true,
-      },
-      select: {
-        accountType: true,
-        payoutBusinessName: true,
-        payoutBankCode: true,
-        payoutAccountNumber: true,
-        payoutRcNumber: true,
-        paystackSubaccountCode: true,
-        payoutVerified: true,
+        paystackPublicKey: publicKey,
+        paystackSecretKeyEnc: seal(secretKey),
+        paystackKeyMode: skMode,
+        paystackConnectedAt: new Date(),
       },
     });
-    res.status(201).json({ success: true, data: landlord });
+    res.status(201).json({ success: true, data: { paystackConnected: true, paystackKeyMode: skMode, webhookUrl: webhookUrlFor(req, req.auth.id) } });
   } catch (err) {
     next(err);
   }
 }
 
-module.exports = { getPayoutStatus, listBanks, resolveAccount, setupPayout };
+// Removes the stored keys. Tenants stop seeing "Pay rent online" at once.
+async function disconnectPaystack(req, res, next) {
+  try {
+    await prisma.landlord.update({
+      where: { id: req.auth.id },
+      data: { paystackPublicKey: null, paystackSecretKeyEnc: null, paystackKeyMode: null, paystackConnectedAt: null },
+    });
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { getPayoutStatus, connectPaystack, disconnectPaystack };
