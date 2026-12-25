@@ -20,6 +20,10 @@ import {
   FaKey,
   FaWhatsapp,
   FaFolderOpen,
+  FaBuilding,
+  FaMapMarkerAlt,
+  FaPhoneAlt,
+  FaEnvelope,
 } from "react-icons/fa";
 import { whatsappUrl, loginLinkMessage } from "../../../utils/whatsapp";
 import DashboardShell from "../../../components/dashboard/DashboardShell";
@@ -328,10 +332,172 @@ function PaymentForm({ mode = "add", initial, onSubmit, onCancel, submitting, er
   );
 }
 
+const smallBtn =
+  "inline-flex items-center gap-1.5 rounded-xl border border-ink-200 bg-white px-3.5 py-2 text-xs font-bold text-ink-700 transition hover:border-brand-300 hover:text-brand-600";
+
+function ActionTile({ icon: Icon, label, onClick, disabled, primary, title }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      title={title}
+      className={`flex flex-col items-center gap-1.5 rounded-2xl border px-1 py-3 text-center transition motion-safe:hover:-translate-y-0.5 disabled:pointer-events-none disabled:opacity-40 ${
+        primary ? "border-brand-700 bg-brand-700 text-white hover:bg-brand-600" : "border-[#EFE6D6] bg-white text-ink-800 hover:border-brand-300"
+      }`}
+    >
+      <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${primary ? "bg-white/15 text-gold-300" : "bg-[#F6E7BC] text-brand-700"}`}>
+        <Icon size={15} aria-hidden="true" />
+      </span>
+      <span className="text-[11px] font-semibold leading-tight sm:text-xs">{label}</span>
+    </button>
+  );
+}
+
+function rentChip(ps) {
+  const owed = Number(ps?.outstanding || 0);
+  if (ps?.isOverdue) return { tone: "red", label: `Overdue · ${Math.abs(ps.daysUntilDue)}d` };
+  if (ps?.daysUntilDue === 0) return { tone: "amber", label: "Due today" };
+  if (owed > 0) return { tone: "amber", label: "Balance owing" };
+  if (ps?.daysUntilDue !== null && ps?.daysUntilDue !== undefined && ps.daysUntilDue <= 14) return { tone: "amber", label: `Due in ${ps.daysUntilDue}d` };
+  return { tone: "green", label: "Up to date" };
+}
+
+function LeaseProgress({ start, end }) {
+  if (!start || !end) return null;
+  const s0 = new Date(start).getTime();
+  const e0 = new Date(end).getTime();
+  if (!(e0 > s0)) return null;
+  const now = Date.now();
+  const pct = Math.min(100, Math.max(0, ((now - s0) / (e0 - s0)) * 100));
+  const daysLeft = Math.ceil((e0 - now) / 86400000);
+  return (
+    <div className="mt-4">
+      <div className="flex justify-between text-[11px] font-semibold uppercase tracking-wide text-ink-400">
+        <span>Lease {formatDate(start)}</span>
+        <span>{formatDate(end)}</span>
+      </div>
+      <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#F1E8D8]">
+        <div className="anim-grow h-full rounded-full bg-gradient-to-r from-gold-500 to-brand-700" style={{ width: `${pct}%` }} />
+      </div>
+      <div className="mt-1 text-xs text-ink-500">{daysLeft > 0 ? `${daysLeft} day${daysLeft === 1 ? "" : "s"} left on the lease` : "The lease has ended — renew or terminate it."}</div>
+    </div>
+  );
+}
+
+// Property first, then who the tenant is, then where their rent stands.
+function TenantHero({ tenant, photoUploading, onPhoto }) {
+  const room = tenant.room;
+  const ps = tenant.paymentStatus || {};
+  const owed = Number(ps.outstanding || 0);
+  const chip = rentChip(ps);
+  const login = tenant.inviteAcceptedAt
+    ? { tone: "green", label: "Using the app" }
+    : tenant.phone || tenant.email
+    ? { tone: "amber", label: "Invite pending" }
+    : { tone: "ink", label: "No login (no phone)" };
+  return (
+    <div className="anim-rise overflow-hidden rounded-[22px] border border-[#EFE6D6] bg-white shadow-[0_10px_30px_rgba(60,10,10,0.10)]" style={{ "--d": "0ms" }}>
+      <div className="relative bg-gradient-to-br from-brand-700 via-[#6E1F1F] to-[#3E0B0B] px-5 pb-12 pt-5 text-white sm:px-7">
+        <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-gold-500/15" aria-hidden="true" />
+        {room ? (
+          <div className="relative flex items-start gap-3">
+            <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gold-500 text-brand-700">
+              <FaBuilding size={18} aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <div className="font-display text-[22px] font-bold leading-tight sm:text-[26px]">{room.property.name}</div>
+              {room.property.address && (
+                <div className="mt-0.5 flex items-start gap-1.5 text-[13px] text-[#EBD9D9]">
+                  <FaMapMarkerAlt size={11} className="mt-[3px] shrink-0" aria-hidden="true" />
+                  <span className="line-clamp-2">{room.property.address}</span>
+                </div>
+              )}
+              <div className="mt-2 inline-flex flex-wrap rounded-full bg-white/10 px-3 py-1 text-xs font-semibold ring-1 ring-white/20">
+                {unitName(room.roomNumber, room.unitType === "COMMERCIAL")} · {formatNaira(room.rentAmount)} per {FREQUENCY_LABEL[room.rentFrequency || "YEARLY"]}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="relative">
+            <div className="font-display text-[22px] font-bold">No room assigned</div>
+            <div className="text-[13px] text-[#EBD9D9]">Use “Edit tenant” to put this tenant in a room.</div>
+          </div>
+        )}
+      </div>
+
+      <div className="px-5 pb-5 sm:px-7">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:gap-4">
+            <div className="relative -mt-10 w-fit shrink-0 rounded-full ring-4 ring-white">
+              <Avatar entity={tenant} photoSrc={tenantsApi.photoUrl(tenant.id)} size="h-20 w-20 text-2xl" />
+              <label
+                title="Change photo"
+                className="absolute bottom-0 right-0 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-gold-500 text-brand-700 ring-2 ring-white hover:bg-gold-400"
+              >
+                <FaCamera size={11} />
+                <input type="file" accept="image/*" className="hidden" onChange={onPhoto} disabled={photoUploading} />
+              </label>
+            </div>
+            <div className="min-w-0 sm:pb-1">
+              <h2 className="font-display text-xl font-bold leading-tight text-ink-900">{tenant.name}</h2>
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                <Badge tone={login.tone}>{login.label}</Badge>
+                {tenant.occupantType === "SHOP_OWNER" && <Badge tone="ink">Shop owner</Badge>}
+              </div>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {tenant.phone && (
+              <>
+                <a href={`tel:${tenant.phone}`} className={smallBtn}>
+                  <FaPhoneAlt size={11} /> Call
+                </a>
+                <a href={whatsappUrl(tenant.phone, `Hello ${tenant.name}`)} target="_blank" rel="noreferrer" className={`${smallBtn} !border-[#25D366]/40 !text-[#128C4A]`}>
+                  <FaWhatsapp size={13} /> WhatsApp
+                </a>
+              </>
+            )}
+            {tenant.email && (
+              <a href={`mailto:${tenant.email}`} className={smallBtn}>
+                <FaEnvelope size={11} /> Email
+              </a>
+            )}
+          </div>
+        </div>
+
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-ink-500">
+          <span>{tenant.phone || "No phone"}</span>
+          <span className="break-all">{tenant.email || "No email"}</span>
+          <span>Move-in: {formatDate(tenant.dateCommencement)}</span>
+          <span>Lease end: {formatDate(tenant.dateExpiration)}</span>
+        </div>
+
+        {room && (
+          <div className="mt-4 rounded-2xl bg-[#FBF5EA] p-4">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <div className="text-[13px] text-ink-500">{owed > 0 ? "Balance owed" : "Balance"}</div>
+                <div className={`font-display text-[32px] font-bold leading-none ${owed > 0 ? "text-[#8A1C1C]" : "text-[#1F6B3A]"}`}>{formatNaira(owed)}</div>
+              </div>
+              <Badge tone={chip.tone}>{chip.label}</Badge>
+            </div>
+            <div className="mt-2 text-[13px] text-ink-500">
+              {ps.nextDueDate ? `Next rent due ${formatDate(ps.nextDueDate)}` : "No rent due date yet"}
+              {tenant.payments?.[0] ? ` · Last paid ${formatNaira(tenant.payments[0].amount)} on ${formatDate(tenant.payments[0].datePaid)}` : " · No payments yet"}
+            </div>
+            <LeaseProgress start={tenant.dateCommencement} end={tenant.dateExpiration} />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function OverviewTab({ tenant }) {
   const ps = tenant.paymentStatus;
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
       <StatCard
         label="Rent"
         value={tenant.room ? formatNairaCompact(tenant.room.rentAmount) : "—"}
@@ -340,7 +506,7 @@ function OverviewTab({ tenant }) {
         sub={tenant.room ? `per ${FREQUENCY_LABEL[tenant.room.rentFrequency || "YEARLY"]}` : undefined}
       />
       <StatCard label="Amount Paid" value={formatNairaCompact(tenant.finance.totalCollected)} title={formatNaira(tenant.finance.totalCollected)} icon={FaCheckCircle} />
-      <StatCard label="Outstanding Balance" value={formatNairaCompact(ps.outstanding)} title={formatNaira(ps.outstanding)} icon={FaMoneyBillWave} />
+      <StatCard label="Balance" value={formatNairaCompact(ps.outstanding)} title={formatNaira(ps.outstanding)} icon={FaMoneyBillWave} />
       <StatCard
         label="Last Payment"
         value={tenant.payments[0] ? formatNairaCompact(tenant.payments[0].amount) : "—"}
@@ -348,10 +514,16 @@ function OverviewTab({ tenant }) {
         icon={FaCalendarAlt}
         sub={tenant.payments[0] ? formatDate(tenant.payments[0].datePaid) : "No payments yet"}
       />
-      <StatCard label="Next Payment Due" value={ps.nextDueDate ? formatDate(ps.nextDueDate) : "—"} icon={FaCalendarAlt} sub={ps.isOverdue ? `${Math.abs(ps.daysUntilDue)}d overdue` : ps.daysUntilDue !== null ? `in ${ps.daysUntilDue}d` : ""} />
       <StatCard
-        label="Payment Status"
-        value={ps.lastPaymentStatus ? ps.lastPaymentStatus : "NO PAYMENTS"}
+        label="Next due"
+        value={ps.nextDueDate ? new Date(ps.nextDueDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "—"}
+        title={ps.nextDueDate ? formatDate(ps.nextDueDate) : undefined}
+        icon={FaCalendarAlt}
+        sub={ps.nextDueDate ? `${new Date(ps.nextDueDate).getFullYear()} · ${ps.isOverdue ? `${Math.abs(ps.daysUntilDue)}d overdue` : `in ${ps.daysUntilDue}d`}` : ""}
+      />
+      <StatCard
+        label="Status"
+        value={ps.lastPaymentStatus ? PAYMENT_STATUS_LABEL[ps.lastPaymentStatus] || ps.lastPaymentStatus : "No payments"}
         icon={FaMoneyBillWave}
       />
     </div>
@@ -1252,102 +1424,67 @@ export default function TenantDetail() {
 
       {tenant && (
         <div className="space-y-5">
-          {/* Header */}
-          <div className="flex flex-col gap-4 rounded-2xl border border-ink-100 bg-white p-5 shadow-card sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-4">
-              <div className="relative">
-                <Avatar entity={tenant} photoSrc={tenantsApi.photoUrl(tenant.id)} size="h-16 w-16 text-xl" />
-                <label className="absolute -bottom-1 -right-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-ink-900 text-white hover:bg-ink-800">
-                  <FaCamera size={10} />
-                  <input type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} disabled={photoUploading} />
-                </label>
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-lg font-extrabold text-ink-900">{tenant.name}</h2>
-                  <Badge tone={tenant.inviteAcceptedAt ? "green" : "amber"}>
-                    {tenant.inviteAcceptedAt ? "Active Tenant" : tenant.phone || tenant.email ? "Invite Pending" : "No Login (no phone)"}
-                  </Badge>
-                </div>
-                <p className="text-xs text-ink-400">
-                  {tenant.room ? `${unitName(tenant.room.roomNumber, tenant.room.unitType === "COMMERCIAL")}, ${tenant.room.property.name}` : "Unassigned"}
-                </p>
-                <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-ink-500">
-                  <span>{tenant.phone || "No phone"}</span>
-                  <span>{tenant.email || "No email"}</span>
-                  <span>Move-in: {formatDate(tenant.dateCommencement)}</span>
-                  <span>Lease End: {formatDate(tenant.dateExpiration)}</span>
-                </div>
-              </div>
-            </div>
-          </div>
+          <TenantHero tenant={tenant} photoUploading={photoUploading} onPhoto={handlePhotoUpload} />
 
-          {/* Quick Actions */}
-          <div className="flex flex-wrap gap-2">
-            <button onClick={() => setPaymentModal({ mode: "add" })} className="inline-flex items-center gap-1.5 rounded-xl border border-ink-200 bg-white px-3.5 py-2 text-xs font-bold text-ink-700 hover:border-brand-300 hover:text-brand-600">
-              <FaMoneyBillWave size={12} /> Record Payment
-            </button>
-            <button
+          {/* Main actions */}
+          <div className="anim-rise grid grid-cols-3 gap-2 sm:grid-cols-6 sm:gap-3" style={{ "--d": "60ms" }}>
+            <ActionTile icon={FaMoneyBillWave} label="Record payment" primary onClick={() => setPaymentModal({ mode: "add" })} />
+            <ActionTile icon={FaBell} label="Send reminder" onClick={openReminderModal} />
+            <ActionTile
+              icon={FaReceipt}
+              label="Receipt"
+              disabled={!tenant.payments[0]}
               onClick={() =>
                 tenant.payments[0] &&
                 preview.open({ title: `Receipt — ${tenant.name}`, kind: "RECEIPT_PDF", load: () => paymentsApi.receiptFile(id, tenant.payments[0].id) })
               }
-              disabled={!tenant.payments[0]}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-ink-200 bg-white px-3.5 py-2 text-xs font-bold text-ink-700 hover:border-brand-300 hover:text-brand-600 disabled:opacity-40"
-            >
-              <FaReceipt size={12} /> Generate Receipt
-            </button>
-            <button
-              onClick={() => preview.open({ title: `Invoice — ${tenant.name}`, kind: "INVOICE_PDF", load: () => paymentsApi.invoiceFile(id) })}
+            />
+            <ActionTile
+              icon={FaFileInvoiceDollar}
+              label="Invoice"
               disabled={!tenant.room}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-ink-200 bg-white px-3.5 py-2 text-xs font-bold text-ink-700 hover:border-brand-300 hover:text-brand-600 disabled:opacity-40"
-            >
-              <FaFileInvoiceDollar size={12} /> Generate Invoice
-            </button>
-            <button
+              onClick={() => preview.open({ title: `Invoice — ${tenant.name}`, kind: "INVOICE_PDF", load: () => paymentsApi.invoiceFile(id) })}
+            />
+            <ActionTile
+              icon={FaPrint}
+              label="Statement"
               onClick={() => preview.open({ title: `Statement — ${tenant.name}`, kind: "STATEMENT_PDF", load: () => paymentsApi.statementFile(id) })}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-ink-200 bg-white px-3.5 py-2 text-xs font-bold text-ink-700 hover:border-brand-300 hover:text-brand-600"
-            >
-              <FaPrint size={12} /> Print Statement
-            </button>
-            <button
-              onClick={() => preview.open({ title: `Tenant File — ${tenant.name}`, kind: "TENANT_FILE_PDF", load: () => paymentsApi.tenantFile(id) })}
+            />
+            <ActionTile
+              icon={FaFolderOpen}
+              label="Tenant file"
               title="Everything about this tenant on paper: details, ID, tenancy, full account and documents"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-gold-300 bg-gold-50 px-3.5 py-2 text-xs font-bold text-brand-700 hover:border-brand-300 hover:text-brand-600"
-            >
-              <FaFolderOpen size={12} /> Print Tenant File
+              onClick={() => preview.open({ title: `Tenant File — ${tenant.name}`, kind: "TENANT_FILE_PDF", load: () => paymentsApi.tenantFile(id) })}
+            />
+          </div>
+
+          {/* Account actions */}
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => setEditModal(true)} className={smallBtn}>
+              <FaEdit size={12} /> Edit tenant
             </button>
-            <button onClick={openReminderModal} className="inline-flex items-center gap-1.5 rounded-xl border border-ink-200 bg-white px-3.5 py-2 text-xs font-bold text-ink-700 hover:border-brand-300 hover:text-brand-600">
-              <FaBell size={12} /> Send Reminder
-            </button>
-            <button onClick={() => setEditModal(true)} className="inline-flex items-center gap-1.5 rounded-xl border border-ink-200 bg-white px-3.5 py-2 text-xs font-bold text-ink-700 hover:border-brand-300 hover:text-brand-600">
-              <FaEdit size={12} /> Edit Tenant
-            </button>
-            <button
-              onClick={handleGetLoginLink}
-              title="New link to set up the tenant's login, or to reset a forgotten password"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-ink-200 bg-white px-3.5 py-2 text-xs font-bold text-ink-700 hover:border-brand-300 hover:text-brand-600"
-            >
-              <FaKey size={12} /> Get Login Link
+            <button onClick={handleGetLoginLink} title="New link to set up the tenant's login, or to reset a forgotten password" className={smallBtn}>
+              <FaKey size={12} /> Get login link
             </button>
             {tenant.room && (
-              <button onClick={() => setOffboardConfirm(true)} className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-white px-3.5 py-2 text-xs font-bold text-amber-700 hover:bg-amber-50">
-                <FaSignOutAlt size={12} /> Terminate Lease
+              <button onClick={() => setOffboardConfirm(true)} className={`${smallBtn} !border-amber-200 !text-amber-700 hover:!bg-amber-50`}>
+                <FaSignOutAlt size={12} /> Terminate lease
               </button>
             )}
-            <button onClick={() => setDeleteConfirm(true)} className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3.5 py-2 text-xs font-bold text-red-600 hover:bg-red-50">
-              <FaTrash size={12} /> Delete Tenant
+            <button onClick={() => setDeleteConfirm(true)} className={`${smallBtn} !border-red-200 !text-red-600 hover:!bg-red-50`}>
+              <FaTrash size={12} /> Delete tenant
             </button>
           </div>
 
           {/* Tabs */}
-          <div className="flex flex-wrap gap-1 border-b border-ink-100">
+          <div className="flex flex-wrap gap-1.5 rounded-2xl border border-[#EFE6D6] bg-white p-1.5">
             {TABS.map((t) => (
               <button
                 key={t}
                 onClick={() => setActiveTab(t)}
-                className={`whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-bold transition ${
-                  activeTab === t ? "border-brand-500 text-brand-600" : "border-transparent text-ink-400 hover:text-ink-700"
+                aria-pressed={activeTab === t}
+                className={`rounded-xl px-3.5 py-2 text-[13px] font-bold transition ${
+                  activeTab === t ? "bg-brand-700 text-white shadow-sm" : "text-ink-500 hover:bg-[#FBF5EA] hover:text-brand-700"
                 }`}
               >
                 {t}

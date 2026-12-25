@@ -78,7 +78,45 @@ code {
   to { opacity: 1; }
 }
 
+@keyframes sheen-loop {
+  0% { transform: translateX(-120%); }
+  35%, 100% { transform: translateX(120%); }
+}
+@keyframes nudge-x {
+  0%, 60%, 100% { transform: translateX(0); }
+  30% { transform: translateX(5px); }
+}
+@keyframes glow-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(212, 160, 23, 0.45); }
+  50% { box-shadow: 0 0 0 6px rgba(212, 160, 23, 0); }
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  /* "Open profile" buttons: a gold sheen passes over every few seconds and
+     the arrow nudges, so the way into a tenant's profile is easy to spot. */
+  .cta-shine {
+    position: relative;
+    overflow: hidden;
+  }
+  .cta-shine::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(105deg, transparent 30%, rgba(255, 230, 160, 0.45) 50%, transparent 70%);
+    transform: translateX(-120%);
+    animation: sheen-loop 4s ease-in-out 600ms infinite;
+  }
+  .cta-nudge {
+    animation: nudge-x 1.6s ease-in-out infinite;
+  }
+  .group:hover .cta-nudge {
+    animation-duration: 0.7s;
+  }
+  .cta-pulse {
+    animation: glow-pulse 2.4s ease-out infinite;
+  }
+
   /* Hero: plays once on load, staggered with --d */
   .anim-rise {
     animation: rise 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;

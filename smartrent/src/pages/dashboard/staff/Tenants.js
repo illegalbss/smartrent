@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { FaArrowRight, FaBuilding, FaDoorOpen, FaMapMarkerAlt, FaSearch, FaStore, FaTimes, FaUserPlus, FaWhatsapp } from "react-icons/fa";
+import { FaArrowRight, FaChevronRight, FaIdCard, FaBuilding, FaDoorOpen, FaMapMarkerAlt, FaSearch, FaStore, FaTimes, FaUserPlus, FaWhatsapp } from "react-icons/fa";
 import DashboardShell from "../../../components/dashboard/DashboardShell";
 import { Badge, EmptyState, formatNairaCompact, formatNaira, formatDate } from "../../../components/dashboard/UiKit";
 import AuthImage from "../../../components/AuthImage";
@@ -180,7 +180,7 @@ function TenantPanel({ row, property }) {
   const owes = Number(t.outstanding) > 0;
   const daysLate = t.isOverdue && t.daysUntilDue != null ? Math.abs(t.daysUntilDue) : null;
   return (
-    <div className={`${card} p-6`} aria-live="polite">
+    <div key={t.id} className={`${card} anim-pop p-6`} aria-live="polite">
       {/* Property and room first, then the person. */}
       <div className="text-xs font-semibold uppercase tracking-wide text-site-muted">
         {property?.name} · {unitName(row.roomNumber, row.isStore)}
@@ -194,6 +194,20 @@ function TenantPanel({ row, property }) {
           <div className="truncate text-[13px] text-site-muted">{t.phone || "No phone"}</div>
         </div>
       </div>
+
+      <Link
+        to={`/dashboard/staff/tenants/${t.id}`}
+        className={`cta-shine group mt-4 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-brand-700 to-[#4A0F0F] px-4 py-3.5 text-white shadow-[0_8px_20px_rgba(90,20,20,0.25)] transition motion-safe:hover:-translate-y-0.5 ${ring}`}
+      >
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gold-500 text-brand-700">
+          <FaIdCard size={17} aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-bold">Open tenant profile</span>
+          <span className="block truncate text-xs text-[#F3D9A0]">Payments, documents &amp; lease</span>
+        </span>
+        <FaArrowRight className="cta-nudge shrink-0 text-gold-300" aria-hidden="true" />
+      </Link>
 
       <div className={`mt-[18px] rounded-xl p-3.5 ${owes ? "bg-[#FBE6E6] text-[#8A1C1C]" : "bg-[#E3F2E7] text-[#1F6B3A]"}`}>
         <div className="text-xs">{owes ? "Balance due" : "Balance"}</div>
@@ -229,9 +243,6 @@ function TenantPanel({ row, property }) {
             <FaWhatsapp size={16} aria-hidden="true" /> Send WhatsApp reminder
           </a>
         )}
-        <Link to={`/dashboard/staff/tenants/${t.id}`} className={`mt-1 text-center text-sm font-semibold text-brand-700 hover:underline ${ring}`}>
-          Open full profile, documents and history
-        </Link>
       </div>
     </div>
   );
@@ -397,11 +408,12 @@ export default function Tenants() {
                       const s = STATUS[statusOf(t)];
                       return (
                         <li key={t.id}>
-                          <Link to={`/dashboard/staff/tenants/${t.id}`} className="flex items-center gap-3 px-5 py-3 hover:bg-site-cream/60">
+                          <Link to={`/dashboard/staff/tenants/${t.id}`} className="group flex items-center gap-3 px-5 py-3 hover:bg-site-cream/60">
                             <span className="w-16 shrink-0 text-sm font-semibold text-site-muted">{t.room?.roomNumber}</span>
                             <span className="min-w-0 flex-1 truncate font-semibold">{t.name}</span>
                             <span className="hidden text-sm sm:inline">{formatNairaCompact(t.outstanding)}</span>
                             <Badge tone={s.tone}>{s.label}</Badge>
+                            <FaChevronRight size={11} className="shrink-0 text-brand-700 transition group-hover:translate-x-1" aria-hidden="true" />
                           </Link>
                         </li>
                       );
@@ -485,6 +497,16 @@ export default function Tenants() {
                                     >
                                       {r.tenant ? r.tenant.name : "— vacant —"}
                                     </button>
+                                    {r.tenant && (
+                                      <Link
+                                        to={`/dashboard/staff/tenants/${r.tenant.id}`}
+                                        onClick={(e) => e.stopPropagation()}
+                                        title={`Open ${r.tenant.name}'s profile`}
+                                        className={`group ml-2 inline-flex items-center gap-1 rounded-full border border-gold-300 bg-gold-50 px-2.5 py-0.5 align-middle text-[11px] font-bold text-brand-700 transition hover:border-brand-700 hover:bg-brand-700 hover:text-white ${isSel ? "cta-pulse" : ""} ${ring}`}
+                                      >
+                                        Profile <FaChevronRight size={8} className="cta-nudge" aria-hidden="true" />
+                                      </Link>
+                                    )}
                                   </td>
                                   <td className="hidden whitespace-nowrap px-2 py-3 md:table-cell">{r.tenant?.nextDueDate ? formatDate(r.tenant.nextDueDate) : "—"}</td>
                                   <td className="whitespace-nowrap px-2 py-3">{r.tenant ? formatNairaCompact(r.tenant.outstanding) : "—"}</td>
