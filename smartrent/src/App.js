@@ -30,6 +30,7 @@ import Complaints from "./pages/dashboard/staff/Complaints";
 import Secretaries from "./pages/dashboard/staff/Secretaries";
 import PayoutSetup from "./pages/dashboard/staff/PayoutSetup";
 import Subscription from "./pages/dashboard/staff/Subscription";
+import Support from "./pages/dashboard/staff/Support";
 import TenantDashboard from "./pages/dashboard/tenant/Dashboard";
 import TenantPayments from "./pages/dashboard/tenant/Payments";
 import TenantMaintenance from "./pages/dashboard/tenant/Maintenance";
@@ -219,6 +220,14 @@ export default function App() {
           element={
             <ProtectedRoute role="landlord">
               <PayoutSetup />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/dashboard/staff/support"
+          element={
+            <ProtectedRoute role={STAFF_ROLES}>
+              <Support />
             </ProtectedRoute>
           }
         />

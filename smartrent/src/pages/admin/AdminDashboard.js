@@ -20,6 +20,7 @@ import {
   FaHourglassHalf,
   FaTimesCircle,
   FaUniversity,
+  FaHeadset,
 } from "react-icons/fa";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import { superAdminApi } from "../../api/superAdmin";
@@ -31,15 +32,17 @@ import FormField from "../../components/FormField";
 import { useAuth } from "../../context/AuthContext";
 import { CountUp } from "../../hooks/useCountUp";
 import BillingSection from "../../components/admin/BillingSection";
+import SupportSection from "../../components/admin/SupportSection";
+import { supportApi } from "../../api/support";
 
 const SECTIONS = [
   { key: "overview", label: "Overview", icon: FaChartBar },
   { key: "landlords", label: "Landlords", icon: FaBuilding },
   { key: "billing", label: "Billing", icon: FaUniversity },
+  { key: "support", label: "Support", icon: FaHeadset },
   { key: "properties-detail", label: "Properties Detail", icon: FaHome },
   { key: "activity-logs", label: "Activity Logs", icon: FaHistory },
   { key: "revenue", label: "Revenue", icon: FaMoneyBillWave },
-  { key: "plans", label: "Plans and Pricing", icon: FaFileInvoiceDollar },
   { key: "transactions", label: "Transactions", icon: FaFileInvoiceDollar },
 ];
 
@@ -145,9 +148,6 @@ function Initials({ name }) {
   );
 }
 
-const planCard =
-  "relative overflow-hidden rounded-[18px] border border-[#EFE6D6] bg-white p-4 pt-5 transition-[transform,box-shadow] duration-300 before:absolute before:inset-x-0 before:top-0 before:h-1 before:bg-gradient-to-r before:from-brand-700 before:to-gold-500 hover:shadow-[0_14px_30px_rgba(60,10,10,0.12)] motion-safe:hover:-translate-y-1";
-
 function greetingNow() {
   const h = Number(new Date().toLocaleString("en-GB", { hour: "numeric", hour12: false, timeZone: "Africa/Lagos" }));
   return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
@@ -210,7 +210,6 @@ function OverviewSection({ landlords, revenue, storageUsage, logs, onOpenLandlor
               <thead>
                 <tr className="text-left text-[13px] text-site-muted">
                   <th className="border-b border-[#EEE6D8] py-2 pr-2 font-medium">Landlord</th>
-                  <th className="hidden border-b border-[#EEE6D8] py-2 pr-2 font-medium sm:table-cell">Plan</th>
                   <th className="border-b border-[#EEE6D8] py-2 pr-2 font-medium">Rooms</th>
                   <th className="border-b border-[#EEE6D8] py-2 font-medium">Status</th>
                 </tr>
@@ -227,7 +226,6 @@ function OverviewSection({ landlords, revenue, storageUsage, logs, onOpenLandlor
                         </div>
                       </div>
                     </td>
-                    <td className="hidden py-3 pr-2 sm:table-cell">{l.plan?.name || "—"}</td>
                     <td className="py-3 pr-2">{l.totalRooms}</td>
                     <td className="py-3">
                       <AccessBadge l={l} />
@@ -305,9 +303,9 @@ function OverviewSection({ landlords, revenue, storageUsage, logs, onOpenLandlor
   );
 }
 
-function LandlordForm({ initial, plans, onSubmit, onCancel, submitting, error }) {
+function LandlordForm({ initial, onSubmit, onCancel, submitting, error }) {
   const [form, setForm] = useState(
-    initial || { name: "", email: "", password: "", phone: "", planId: "", subscriptionStatus: "ACTIVE", nextBillingDate: "" }
+    initial || { name: "", email: "", password: "", phone: "", subscriptionStatus: "ACTIVE", nextBillingDate: "" }
   );
   const isEdit = !!initial;
 
@@ -319,20 +317,6 @@ function LandlordForm({ initial, plans, onSubmit, onCancel, submitting, error })
         <FormField label="Password" name="password" type="password" value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} required />
       )}
       <FormField label="Phone (optional)" name="phone" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} />
-
-      <div className="mb-4">
-        <label className="mb-1.5 block text-sm font-semibold text-ink-700">Plan</label>
-        <select
-          value={form.planId || ""}
-          onChange={(e) => setForm((f) => ({ ...f, planId: e.target.value }))}
-          className="w-full rounded-xl border border-ink-200 bg-ink-50 px-3.5 py-3 text-sm text-ink-900 outline-none focus:border-brand-700 focus:bg-white"
-        >
-          <option value="">No plan assigned</option>
-          {plans.map((p) => (
-            <option key={p.id} value={p.id}>{p.name} — {formatNaira(p.price)}/year</option>
-          ))}
-        </select>
-      </div>
 
       {isEdit && (
         <>
@@ -383,29 +367,6 @@ function LandlordForm({ initial, plans, onSubmit, onCancel, submitting, error })
   );
 }
 
-function PlanForm({ plan, onSubmit, onCancel, submitting, error }) {
-  const [form, setForm] = useState({ name: plan.name, roomLimit: plan.roomLimit ?? "", price: plan.price });
-  return (
-    <form onSubmit={(e) => { e.preventDefault(); onSubmit(form); }}>
-      <FormField label="Plan Name" name="name" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} required />
-      <FormField
-        label="Room Limit (leave blank for unlimited)"
-        name="roomLimit"
-        type="number"
-        value={form.roomLimit}
-        onChange={(e) => setForm((f) => ({ ...f, roomLimit: e.target.value }))}
-      />
-      <FormField label="Price (₦ / year)" name="price" type="number" value={form.price} onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))} required />
-      {error && <p className="mb-4 text-sm font-medium text-red-500">{error}</p>}
-      <div className="flex gap-3">
-        <button type="button" onClick={onCancel} className="flex-1 rounded-xl border border-ink-200 py-2.5 text-sm font-bold text-ink-600 hover:bg-ink-50">Cancel</button>
-        <button type="submit" disabled={submitting} className="flex-1 rounded-xl bg-brand-700 py-2.5 text-sm font-bold text-white hover:bg-brand-800 disabled:opacity-60">
-          {submitting ? "Saving…" : "Save Plan"}
-        </button>
-      </div>
-    </form>
-  );
-}
 
 function PropertiesDetailSection({ landlords }) {
   const [expanded, setExpanded] = useState({});
@@ -446,7 +407,7 @@ function PropertiesDetailSection({ landlords }) {
                   <div className="min-w-0">
                     <div className="text-sm font-bold text-ink-900">{l.name}</div>
                     <div className="break-words text-xs text-ink-400 [overflow-wrap:anywhere]">
-                      {l.email} · {l.accountType || "—"} · {l.plan?.name || "No plan"}
+                      {l.email} · {l.accountType || "—"}
                     </div>
                   </div>
                 </div>
@@ -495,36 +456,18 @@ function PropertiesDetailSection({ landlords }) {
   );
 }
 
-function LandlordsSection({ landlords, plans, onCreate, onEdit, onToggleActive, onDelete }) {
-  const activeCount = landlords.filter((l) => l.subscriptionStatus === "ACTIVE").length;
-  // Annual license fees, not monthly — this is the active-landlord run-rate,
-  // not what actually landed this calendar month (see the Revenue tab for that).
-  const annualRevenue = landlords
-    .filter((l) => l.subscriptionStatus === "ACTIVE" && l.plan)
-    .reduce((sum, l) => sum + Number(l.plan.price), 0);
+function LandlordsSection({ landlords, onCreate, onEdit, onToggleActive, onDelete }) {
+  const paidCount = landlords.filter((l) => accessOf(l) === "ACTIVE").length;
+  const trialCount = landlords.filter((l) => accessOf(l) === "TRIAL").length;
   const totalRooms = landlords.reduce((sum, l) => sum + l.totalRooms, 0);
 
   return (
     <div>
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Landlords signed up" count={landlords.length} icon={FaBuilding} delay={0} />
-        <StatCard label="Active subscriptions" count={activeCount} icon={FaCheckCircle} delay={70} />
-        <StatCard label="Annual license revenue" count={annualRevenue} format={formatNairaCompact} title={formatNaira(annualRevenue)} icon={FaMoneyBillWave} delay={140} />
+        <StatCard label="Paid" count={paidCount} icon={FaCheckCircle} delay={70} />
+        <StatCard label="On free trial" count={trialCount} icon={FaHourglassHalf} delay={140} />
         <StatCard label="Total rooms managed" count={totalRooms} icon={FaFileInvoiceDollar} delay={210} />
-      </div>
-
-      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {plans.map((p) => (
-          <div key={p.id} className={planCard}>
-            <div className="mb-1.5 flex items-center justify-between">
-              <span className="text-sm font-bold text-ink-900">{p.name}</span>
-            </div>
-            <p className="text-xl font-extrabold text-ink-900">
-              {formatNaira(p.price)} <small className="text-xs font-normal text-ink-400">/year</small>
-            </p>
-            <p className="mt-1 text-xs text-ink-500">{p.roomLimit ? `Up to ${p.roomLimit} rooms` : "Unlimited rooms"}</p>
-          </div>
-        ))}
       </div>
 
       <div className="mb-3 flex items-center justify-between">
@@ -538,7 +481,6 @@ function LandlordsSection({ landlords, plans, onCreate, onEdit, onToggleActive, 
           <thead>
             <tr className="text-xs font-bold uppercase text-ink-400">
               <th className="px-4 py-3">Landlord</th>
-              <th className="px-4 py-3">Plan</th>
               <th className="px-4 py-3">Rooms</th>
               <th className="px-4 py-3">Tenants</th>
               <th className="px-4 py-3">Status</th>
@@ -560,7 +502,6 @@ function LandlordsSection({ landlords, plans, onCreate, onEdit, onToggleActive, 
                     </div>
                   </div>
                 </td>
-                <td className="px-4 py-3 text-ink-600">{l.plan?.name || "—"}</td>
                 <td className="px-4 py-3 text-ink-600">{l.totalRooms}</td>
                 <td className="px-4 py-3 text-ink-600">{l.totalTenants}</td>
                 <td className="px-4 py-3"><AccessBadge l={l} /></td>
@@ -660,32 +601,6 @@ function RevenueSection({ revenue, storageUsage }) {
   );
 }
 
-function PlansSection({ plans, onEdit, onCreate }) {
-  return (
-    <div>
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-sm font-bold text-ink-900">Subscription Plans</h2>
-        <button onClick={onCreate} className="inline-flex items-center gap-1.5 rounded-lg bg-brand-700 min-h-[44px] px-4 text-sm font-bold text-white hover:bg-brand-800">
-          <FaPlus size={11} /> Add Plan
-        </button>
-      </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {plans.map((p) => (
-          <div key={p.id} className={planCard}>
-            <div className="mb-1.5 flex items-center justify-between">
-              <span className="text-sm font-bold text-ink-900">{p.name}</span>
-              <button onClick={() => onEdit(p)} className="text-ink-400 hover:text-brand-700"><FaEdit size={13} /></button>
-            </div>
-            <p className="text-xl font-extrabold text-ink-900">
-              {formatNaira(p.price)} <small className="text-xs font-normal text-ink-400">/year</small>
-            </p>
-            <p className="mt-1 text-xs text-ink-500">{p.roomLimit ? `Up to ${p.roomLimit} rooms` : "Unlimited rooms"}</p>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 function ActivityLogsSection({ logs, landlords, roleFilter, setRoleFilter, landlordFilter, setLandlordFilter }) {
   return (
@@ -773,8 +688,7 @@ function TransactionsSection({ transactions }) {
             <thead>
               <tr className="text-xs font-bold uppercase text-ink-400">
                 <th className="px-4 py-3">Landlord</th>
-                <th className="px-4 py-3">Plan</th>
-                <th className="px-4 py-3">Amount</th>
+                  <th className="px-4 py-3">Amount</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Reference</th>
                 <th className="px-4 py-3">Date</th>
@@ -809,8 +723,23 @@ function TransactionsSection({ transactions }) {
 export default function AdminDashboard() {
   const { user, logout } = useAuth();
   const [section, setSection] = useState("overview");
+  // New landlord support messages: checked now and every minute while open.
+  const [supportUnread, setSupportUnread] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    const check = () =>
+      supportApi
+        .adminUnread()
+        .then((r) => alive && setSupportUnread(r.data.unread))
+        .catch(() => {});
+    check();
+    const timer = setInterval(check, 60000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, []);
   const [landlords, setLandlords] = useState(null);
-  const [plans, setPlans] = useState([]);
   const [revenue, setRevenue] = useState(null);
   const [storageUsage, setStorageUsage] = useState(null);
   const [transactions, setTransactions] = useState(null);
@@ -820,7 +749,6 @@ export default function AdminDashboard() {
   const [error, setError] = useState("");
 
   const [landlordModal, setLandlordModal] = useState(null); // { mode: 'create' | 'edit', landlord? }
-  const [planModal, setPlanModal] = useState(null);
   const [toggleTarget, setToggleTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -828,9 +756,6 @@ export default function AdminDashboard() {
 
   function loadLandlords() {
     superAdminApi.listLandlords().then((res) => setLandlords(res.data)).catch((err) => setError(err.message));
-  }
-  function loadPlans() {
-    superAdminApi.listPlans().then((res) => setPlans(res.data)).catch((err) => setError(err.message));
   }
   function loadRevenue() {
     superAdminApi.revenue().then((res) => setRevenue(res.data)).catch((err) => setError(err.message));
@@ -848,7 +773,6 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     loadLandlords();
-    loadPlans();
   }, []);
 
   useEffect(() => {
@@ -867,12 +791,11 @@ export default function AdminDashboard() {
     setFormError("");
     try {
       if (landlordModal.mode === "create") {
-        await superAdminApi.createLandlord({ ...form, planId: form.planId || null });
+        await superAdminApi.createLandlord(form);
       } else {
         await superAdminApi.updateLandlord(landlordModal.landlord.id, {
           name: form.name,
           phone: form.phone,
-          planId: form.planId || null,
           subscriptionStatus: form.subscriptionStatus,
           nextBillingDate: form.nextBillingDate || null,
           automaticPaymentsEnabled: form.automaticPaymentsEnabled,
@@ -913,23 +836,6 @@ export default function AdminDashboard() {
     }
   }
 
-  async function handlePlanSubmit(form) {
-    setSubmitting(true);
-    setFormError("");
-    try {
-      if (planModal.mode === "create") {
-        await superAdminApi.createPlan(form);
-      } else {
-        await superAdminApi.updatePlan(planModal.plan.id, form);
-      }
-      setPlanModal(null);
-      loadPlans();
-    } catch (err) {
-      setFormError(err.message);
-    } finally {
-      setSubmitting(false);
-    }
-  }
 
   return (
     <div className="flex min-h-screen flex-col bg-site-cream text-site-text lg:flex-row">
@@ -963,6 +869,11 @@ export default function AdminDashboard() {
               }`}
             >
               <s.icon size={13} aria-hidden="true" className={section === s.key ? "text-gold-400" : ""} /> {s.label}
+              {s.key === "support" && supportUnread > 0 && (
+                <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-gold-500 px-1.5 text-[11px] font-bold text-ink-900" aria-label={`${supportUnread} new`}>
+                  {supportUnread}
+                </span>
+              )}
             </button>
           ))}
         </nav>
@@ -998,6 +909,18 @@ export default function AdminDashboard() {
 
         {/* Re-keyed per section so each switch glides in. */}
         <div key={section} className="anim-rise">
+        {supportUnread > 0 && section !== "support" && (
+          <button
+            onClick={() => setSection("support")}
+            className="mb-4 flex w-full items-center gap-3 rounded-xl bg-[#FFF1CC] px-4 py-3.5 text-left text-sm font-medium text-[#6B4E00] transition hover:bg-[#FBE7A8]"
+          >
+            <FaHeadset size={15} className="shrink-0" aria-hidden="true" />
+            <span className="flex-1">
+              <b>{supportUnread} new support message{supportUnread === 1 ? "" : "s"}</b> from landlords — tap to read and reply.
+            </span>
+          </button>
+        )}
+        {section === "support" && <SupportSection onUnreadChange={setSupportUnread} />}
         {section === "overview" && landlords && (
           <OverviewSection
             landlords={landlords}
@@ -1011,7 +934,6 @@ export default function AdminDashboard() {
         {section === "landlords" && landlords && (
           <LandlordsSection
             landlords={landlords}
-            plans={plans}
             onCreate={() => setLandlordModal({ mode: "create" })}
             onEdit={(l) =>
               setLandlordModal({
@@ -1020,7 +942,6 @@ export default function AdminDashboard() {
                   name: l.name,
                   email: l.email,
                   phone: l.phone || "",
-                  planId: l.planId || "",
                   subscriptionStatus: l.subscriptionStatus,
                   nextBillingDate: l.nextBillingDate?.slice(0, 10) || "",
                   automaticPaymentsEnabled: l.automaticPaymentsEnabled,
@@ -1044,20 +965,16 @@ export default function AdminDashboard() {
         )}
         {section === "billing" && <BillingSection landlordCount={landlords?.length} onChanged={loadLandlords} />}
         {section === "revenue" && <RevenueSection revenue={revenue} storageUsage={storageUsage} />}
-        {section === "plans" && <PlansSection plans={plans} onEdit={(p) => setPlanModal({ mode: "edit", plan: p })} onCreate={() => setPlanModal({ mode: "create", plan: { name: "", roomLimit: "", price: "" } })} />}
         {section === "transactions" && transactions && <TransactionsSection transactions={transactions} />}
         </div>
       </main>
 
       <Modal open={!!landlordModal} title={landlordModal?.mode === "create" ? "Add Landlord" : "Edit Landlord"} onClose={() => setLandlordModal(null)}>
         {landlordModal && (
-          <LandlordForm initial={landlordModal.mode === "edit" ? landlordModal.landlord : undefined} plans={plans} onSubmit={handleLandlordSubmit} onCancel={() => setLandlordModal(null)} submitting={submitting} error={formError} />
+          <LandlordForm initial={landlordModal.mode === "edit" ? landlordModal.landlord : undefined} onSubmit={handleLandlordSubmit} onCancel={() => setLandlordModal(null)} submitting={submitting} error={formError} />
         )}
       </Modal>
 
-      <Modal open={!!planModal} title={planModal?.mode === "create" ? "Add Plan" : "Edit Plan"} onClose={() => setPlanModal(null)}>
-        {planModal && <PlanForm plan={planModal.plan} onSubmit={handlePlanSubmit} onCancel={() => setPlanModal(null)} submitting={submitting} error={formError} />}
-      </Modal>
 
       <ConfirmDialog
         open={!!toggleTarget}

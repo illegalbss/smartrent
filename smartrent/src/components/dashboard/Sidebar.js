@@ -6,6 +6,7 @@ import { useAuth } from "../../context/AuthContext";
 import HelpBox from "./HelpBox";
 import { hasSupportContact } from "../../config/support";
 import { complaintsApi } from "../../api/complaints";
+import { supportApi } from "../../api/support";
 
 export default function Sidebar({ navItems }) {
   const [open, setOpen] = useState(false);
@@ -17,17 +18,30 @@ export default function Sidebar({ navItems }) {
 
   // Live counts for items that ask for one (e.g. open messages).
   const wantsComplaints = isStaff && navItems.some((i) => i.badge === "openComplaints");
+  const wantsSupport = isStaff && navItems.some((i) => i.badge === "supportUnread");
   useEffect(() => {
     if (!wantsComplaints) return;
     let cancelled = false;
     complaintsApi
       .listForStaff("OPEN")
-      .then((res) => !cancelled && setBadges({ openComplaints: res.data.length }))
+      .then((res) => !cancelled && setBadges((b) => ({ ...b, openComplaints: res.data.length })))
       .catch(() => {});
     return () => {
       cancelled = true;
     };
   }, [wantsComplaints]);
+  // New replies from RentaFlow support.
+  useEffect(() => {
+    if (!wantsSupport) return;
+    let cancelled = false;
+    supportApi
+      .list()
+      .then((res) => !cancelled && setBadges((b) => ({ ...b, supportUnread: res.data.unread })))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [wantsSupport]);
 
   const content = (
     <div className="flex h-full flex-col text-[#E8DADA]">

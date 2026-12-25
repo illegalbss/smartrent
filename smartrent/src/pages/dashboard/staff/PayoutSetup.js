@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { FaCheckCircle, FaCopy, FaExternalLinkAlt, FaIdCard, FaLock, FaSave, FaUniversity, FaUnlink, FaWallet } from "react-icons/fa";
+import { FaCheckCircle, FaCopy, FaExternalLinkAlt, FaHeadset, FaIdCard, FaLock, FaSave, FaUniversity, FaUnlink, FaWallet } from "react-icons/fa";
 import DashboardShell from "../../../components/dashboard/DashboardShell";
 import { Card, Badge, formatDate } from "../../../components/dashboard/UiKit";
 import FormField from "../../../components/FormField";
 import ConfirmDialog from "../../../components/ConfirmDialog";
 import { STAFF_NAV } from "../../../config/navigation";
 import { payoutApi } from "../../../api/payout";
+import { supportApi } from "../../../api/support";
 
 const naira = (n) => `₦${Number(n || 0).toLocaleString("en-NG")}`;
 
@@ -142,9 +143,105 @@ function PaystackRequirements() {
       </p>
       <p className="m-0 mt-2 rounded-lg bg-white px-3 py-2 text-xs text-ink-600">
         <b>Don&apos;t have these?</b> You don&apos;t need Paystack. Stay on the Manual plan and use <b>Option 1</b> above — tenants pay into your bank
-        account and tell you through the app.
+        account and tell you through the app — or use <b>Option 3</b> below to ask us for help.
       </p>
     </div>
+  );
+}
+
+// Option 3 — another provider, or RentaFlow sets it up for them. Sent to
+// RentaFlow as a support message; replies show under Help & Support.
+const PROVIDERS = ["Flutterwave", "Moniepoint", "OPay", "PalmPay", "Kuda", "Not sure — advise me", "Other"];
+function OtherProvider() {
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ provider: "Flutterwave", setupForMe: false, phone: "", details: "" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [threadId, setThreadId] = useState(null);
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
+
+  async function send(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const message = [
+        `Preferred provider: ${form.provider}`,
+        form.setupForMe ? "Please register / set it up for me." : "I'd like to use this provider for receiving rent.",
+        form.phone.trim() ? `Phone / WhatsApp: ${form.phone.trim()}` : null,
+        form.details.trim() ? `Details: ${form.details.trim()}` : null,
+      ]
+        .filter(Boolean)
+        .join("\n");
+      const r = await supportApi.create("Set up a payment provider for me", message);
+      setThreadId(r.data.id);
+      setOpen(false);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const inputCls = "w-full rounded-xl border border-ink-200 bg-white px-4 py-3 text-sm outline-none focus:border-brand-700";
+  return (
+    <Card>
+      <div className="flex items-start gap-3">
+        <FaHeadset size={18} className="mt-1 shrink-0 text-brand-700" aria-hidden="true" />
+        <div className="min-w-0 flex-1">
+          <h2 className="m-0 font-display text-lg font-bold text-site-text">Option 3 — Another provider, or let us set it up</h2>
+          <p className="m-0 mt-1 text-sm text-ink-600">
+            Prefer Flutterwave, Moniepoint, OPay or another provider? Or want RentaFlow to register and set things up for you? Tell us here and
+            we&apos;ll get back to you.
+          </p>
+          {threadId && (
+            <p className="m-0 mt-3 rounded-lg bg-[#E3F2E7] px-3 py-2 text-sm font-medium text-[#1F6B3A]">
+              Sent to RentaFlow. We&apos;ll reply by email and under{" "}
+              <Link to={`/dashboard/staff/support?thread=${threadId}`} className="underline">
+                Help &amp; Support
+              </Link>
+              .
+            </p>
+          )}
+          {!open ? (
+            <button onClick={() => setOpen(true)} className="mt-3 inline-flex min-h-[42px] items-center gap-2 rounded-xl border-[1.5px] border-brand-700 px-5 text-sm font-bold text-brand-700 hover:bg-[#FBF5E6]">
+              <FaHeadset size={12} aria-hidden="true" /> Contact RentaFlow
+            </button>
+          ) : (
+            <form onSubmit={send} className="mt-3 space-y-3" autoComplete="off">
+              <div>
+                <label htmlFor="op-provider" className="mb-1.5 block text-sm font-semibold text-ink-700">Which provider?</label>
+                <select id="op-provider" value={form.provider} onChange={set("provider")} className={inputCls}>
+                  {PROVIDERS.map((p) => (
+                    <option key={p}>{p}</option>
+                  ))}
+                </select>
+              </div>
+              <label className="flex items-center gap-2 text-sm font-semibold text-ink-700">
+                <input type="checkbox" checked={form.setupForMe} onChange={set("setupForMe")} className="h-4 w-4" /> Please register / set it up for me
+              </label>
+              <div>
+                <label htmlFor="op-phone" className="mb-1.5 block text-sm font-semibold text-ink-700">Phone or WhatsApp number (optional)</label>
+                <input id="op-phone" value={form.phone} onChange={set("phone")} placeholder="So we can call you if needed" className={inputCls} />
+              </div>
+              <div>
+                <label htmlFor="op-details" className="mb-1.5 block text-sm font-semibold text-ink-700">Anything else we should know (optional)</label>
+                <textarea id="op-details" rows={3} value={form.details} onChange={set("details")} maxLength={1500} className={inputCls} />
+              </div>
+              {error && <p className="m-0 text-sm font-medium text-red-500">{error}</p>}
+              <div className="flex gap-2">
+                <button type="submit" disabled={busy} className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-brand-700 px-5 text-sm font-bold text-white disabled:opacity-60">
+                  {busy ? "Sending…" : "Send to RentaFlow"}
+                </button>
+                <button type="button" onClick={() => setOpen(false)} className="min-h-[42px] rounded-xl border border-ink-200 px-4 text-sm font-bold text-ink-600">
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      </div>
+    </Card>
   );
 }
 
@@ -359,6 +456,8 @@ export default function PayoutSetup() {
               </div>
             </div>
           </Card>
+
+          <OtherProvider />
         </div>
       )}
 

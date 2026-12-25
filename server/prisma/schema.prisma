@@ -291,6 +291,7 @@ model Landlord {
   activityLogs         ActivityLog[]
   staffActivities      StaffActivity[]
   planPayments         PlanPayment[]
+  supportThreads       SupportThread[]
 
   @@index([planId])
   @@map("landlords")
@@ -699,4 +700,42 @@ model PlanPayment {
   @@index([landlordId])
   @@index([status])
   @@map("plan_payments")
+}
+
+// Landlord/secretary ↔ RentaFlow support conversations. adminUnread tells the
+// super admin there's something new; staffUnread tells the landlord's side.
+// status: OPEN (waiting for RentaFlow), ANSWERED (RentaFlow replied), CLOSED.
+model SupportThread {
+  id            String   @id @default(cuid())
+  landlordId    String   @map("landlord_id")
+  openedById    String   @map("opened_by_id")
+  openedByRole  String   @map("opened_by_role")
+  openedByName  String   @map("opened_by_name")
+  topic         String
+  status        String   @default("OPEN")
+  adminUnread   Boolean  @default(true) @map("admin_unread")
+  staffUnread   Boolean  @default(false) @map("staff_unread")
+  lastMessageAt DateTime @default(now()) @map("last_message_at")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  landlord Landlord         @relation(fields: [landlordId], references: [id], onDelete: Cascade)
+  messages SupportMessage[]
+
+  @@index([landlordId])
+  @@index([adminUnread])
+  @@map("support_threads")
+}
+
+model SupportMessage {
+  id         String   @id @default(cuid())
+  threadId   String   @map("thread_id")
+  fromAdmin  Boolean  @default(false) @map("from_admin")
+  authorName String   @map("author_name")
+  body       String
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  thread SupportThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([threadId])
+  @@map("support_messages")
 }
