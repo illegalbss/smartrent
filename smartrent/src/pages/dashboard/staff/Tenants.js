@@ -8,6 +8,7 @@ import { STAFF_NAV } from "../../../config/navigation";
 import { propertiesApi, roomsApi } from "../../../api/properties";
 import { tenantsApi } from "../../../api/tenants";
 import { whatsappUrl } from "../../../utils/whatsapp";
+import { unitName } from "../../../utils/unitName";
 
 const ring = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500";
 const card = "rounded-[18px] border border-[#EFE6D6] bg-white";
@@ -158,7 +159,7 @@ function TenantPanel({ row, property }) {
       <div className={`${card} p-6`} aria-live="polite">
         <div className="text-xs font-semibold uppercase tracking-wide text-site-muted">{property?.name}</div>
         <h2 className="m-0 mt-1 font-display text-xl font-bold">
-          {row.isStore ? "Shop" : "Room"} {row.roomNumber}
+          {unitName(row.roomNumber, row.isStore)}
         </h2>
         <div className="mt-4 rounded-xl bg-[#FFF1CC] p-3.5 text-[#6B4E00]">
           <div className="font-display text-lg font-bold">Vacant</div>
@@ -182,7 +183,7 @@ function TenantPanel({ row, property }) {
     <div className={`${card} p-6`} aria-live="polite">
       {/* Property and room first, then the person. */}
       <div className="text-xs font-semibold uppercase tracking-wide text-site-muted">
-        {property?.name} · {row.isStore ? "Shop" : "Room"} {row.roomNumber}
+        {property?.name} · {unitName(row.roomNumber, row.isStore)}
       </div>
       <div className="mt-2 flex items-center gap-3">
         <div className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full bg-[#F6E7BC] font-display text-xl font-bold text-brand-700">

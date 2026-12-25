@@ -6,6 +6,7 @@ import Modal from "../../../components/Modal";
 import ConfirmDialog from "../../../components/ConfirmDialog";
 import { STAFF_NAV } from "../../../config/navigation";
 import { complaintsApi } from "../../../api/complaints";
+import { unitName } from "../../../utils/unitName";
 
 export default function Complaints() {
   const [complaints, setComplaints] = useState(null);
@@ -85,7 +86,7 @@ export default function Complaints() {
                 <div>
                   <div className="text-sm font-bold text-ink-900">{c.tenant.name}</div>
                   <div className="text-xs text-ink-400">
-                    {c.tenant.room ? `Room ${c.tenant.room.roomNumber} — ${c.tenant.room.property.name}` : "No room assigned"} ·{" "}
+                    {c.tenant.room ? `${unitName(c.tenant.room.roomNumber, c.tenant.room.unitType === "COMMERCIAL")} — ${c.tenant.room.property.name}` : "No room assigned"} ·{" "}
                     {formatDate(c.createdAt)}
                   </div>
                 </div>

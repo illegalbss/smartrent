@@ -41,6 +41,7 @@ import { noticesApi } from "../../../api/notices";
 import { secretariesApi } from "../../../api/secretaries";
 import { useAuth } from "../../../context/AuthContext";
 import { useDocumentPreview } from "../../../components/documents/DocumentPreview";
+import { unitName } from "../../../utils/unitName";
 
 const DOC_TYPES = [
   { value: "REFEREE_FORM", label: "Referee Form" },
@@ -179,7 +180,7 @@ function TenantEditForm({ tenant, onSubmit, onCancel, submitting, error }) {
             <option value="">No room selected</option>
             {rooms.map((r) => (
               <option key={r.id} value={r.id}>
-                Room {r.roomNumber} — {formatNaira(r.rentAmount)}/{FREQUENCY_SHORT[r.rentFrequency || "YEARLY"]}{r.id === tenant.roomId ? " (current)" : ""}
+                {unitName(r.roomNumber, r.unitType === "COMMERCIAL")} — {formatNaira(r.rentAmount)}/{FREQUENCY_SHORT[r.rentFrequency || "YEARLY"]}{r.id === tenant.roomId ? " (current)" : ""}
               </option>
             ))}
           </select>
@@ -1269,7 +1270,7 @@ export default function TenantDetail() {
                   </Badge>
                 </div>
                 <p className="text-xs text-ink-400">
-                  {tenant.room ? `Room ${tenant.room.roomNumber}, ${tenant.room.property.name}` : "Unassigned"}
+                  {tenant.room ? `${unitName(tenant.room.roomNumber, tenant.room.unitType === "COMMERCIAL")}, ${tenant.room.property.name}` : "Unassigned"}
                 </p>
                 <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-ink-500">
                   <span>{tenant.phone || "No phone"}</span>

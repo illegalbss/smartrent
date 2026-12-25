@@ -10,6 +10,7 @@ import { paymentsApi } from "../../../api/payments";
 import { complaintsApi } from "../../../api/complaints";
 import { payWithPaystack } from "../../../utils/paystack";
 import { useAuth } from "../../../context/AuthContext";
+import { unitName } from "../../../utils/unitName";
 
 const PAYMENT_METHODS = [
   { value: "card", label: "Pay with Card", sub: "Visa, Mastercard, Verve", icon: FaCreditCard, channels: ["card"] },
@@ -42,7 +43,9 @@ function dueInfo(ps) {
 function TenancyHero({ profile, firstName }) {
   const ps = profile.paymentStatus;
   const outstanding = Number(ps?.outstanding || 0);
-  const { chip, line } = dueInfo(ps);
+  const info = dueInfo(ps);
+  const chip = outstanding > 0 && info.chip.tone === "green" ? { tone: "amber", label: "Balance to pay" } : info.chip;
+  const line = info.line;
   const room = profile.room;
   const isStore = room.unitType === "COMMERCIAL";
   return (
@@ -61,7 +64,7 @@ function TenancyHero({ profile, firstName }) {
               <span className="line-clamp-2">{room.property.address}</span>
             </div>
             <div className="mt-2 inline-flex rounded-full bg-white/10 px-3 py-1 text-xs font-semibold ring-1 ring-white/20">
-              {isStore ? "Shop" : "Room"} {room.roomNumber} · {formatNaira(room.rentAmount)} per {FREQUENCY_LABEL[room.rentFrequency || "YEARLY"]}
+              {unitName(room.roomNumber, isStore)} · {formatNaira(room.rentAmount)} per {FREQUENCY_LABEL[room.rentFrequency || "YEARLY"]}
             </div>
           </div>
         </div>

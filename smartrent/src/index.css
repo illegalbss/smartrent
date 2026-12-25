@@ -171,11 +171,9 @@ code {
   table.stack-sm tr:last-child {
     margin-bottom: 0;
   }
+  /* Label floats left; everything in the cell stays together on the right. */
   table.stack-sm td:not(.hidden) {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
+    display: flow-root;
     width: 100%;
     padding: 7px 0 !important;
     border: 0 !important;
@@ -191,8 +189,9 @@ code {
   }
   table.stack-sm td::before {
     content: attr(data-label);
-    flex-shrink: 0;
+    float: left;
     max-width: 45%;
+    margin-right: 12px;
     text-align: left;
     font-size: 12px;
     font-weight: 600;
@@ -203,11 +202,15 @@ code {
     display: none;
   }
   table.stack-sm td[colspan] {
-    justify-content: center;
     text-align: center;
   }
-  table.stack-sm td > * {
-    min-width: 0;
+  table.stack-sm td > div,
+  table.stack-sm td > p {
+    text-align: right;
+  }
+  table.stack-sm td > div.flex,
+  table.stack-sm td > div.inline-flex {
+    justify-content: flex-end;
   }
 }
 
