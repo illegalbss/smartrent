@@ -144,7 +144,7 @@ export default function Secretaries() {
                   {(s.name || "?").split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase()}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-display text-lg font-bold text-site-text">{s.name}</div>
+                  <div className="break-words font-display text-lg font-bold leading-tight text-site-text">{s.name}</div>
                   <span className={`mt-0.5 inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold ${s.inviteAcceptedAt ? "bg-[#E3F2E7] text-[#1F6B3A]" : "bg-[#FFF1CC] text-[#6B4E00]"}`}>
                     {s.inviteAcceptedAt ? "Active" : "Invite pending"}
                   </span>

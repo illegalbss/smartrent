@@ -18,11 +18,12 @@ import {
   FaChartLine,
 } from "react-icons/fa";
 import DashboardShell from "../../../components/dashboard/DashboardShell";
-import { Card, Badge, StatCard, EmptyState, Avatar, formatDate, formatNaira, formatNairaCompact } from "../../../components/dashboard/UiKit";
+import { Card, Badge, EmptyState, Avatar, formatDate, formatNaira, formatNairaCompact } from "../../../components/dashboard/UiKit";
 import { IncomeOverviewChart, PaymentStatusChart } from "../../../components/dashboard/FinanceCharts";
 import Modal from "../../../components/Modal";
 import ConfirmDialog from "../../../components/ConfirmDialog";
 import FormField from "../../../components/FormField";
+import StatementCard from "../../../components/dashboard/StatementCard";
 import AuthImage from "../../../components/AuthImage";
 import { STAFF_NAV } from "../../../config/navigation";
 import { propertiesApi, roomsApi } from "../../../api/properties";
@@ -388,27 +389,37 @@ export default function PropertyDetail() {
             </div>
           </div>
 
-          {/* 6 property statistics */}
-          <div className="mb-5 grid grid-cols-2 gap-4 sm:grid-cols-3">
-            <StatCard label={`Total ${roomWordPlural}`} value={stats.totalRooms} icon={FaDoorOpen} />
-            <StatCard label={`Occupied ${roomWordPlural}`} value={stats.occupiedRooms} icon={FaCheckCircle} />
-            <StatCard label={`Vacant ${roomWordPlural}`} value={stats.vacantRooms} icon={FaDoorOpen} />
-            <StatCard label={`Total ${occupantWord}s`} value={stats.tenantCount} icon={FaUsers} />
-            <StatCard label="Complaints" value={stats.openComplaints} icon={FaCommentDots} sub={stats.openComplaints > 0 ? "Unresolved" : "All clear"} />
-            <StatCard label="Maintenance" value={stats.pendingMaintenance} icon={FaTools} sub={stats.pendingMaintenance > 0 ? "Pending" : "All clear"} />
-          </div>
+          {/* Rooms and people, then money: one statement card each. */}
+          <StatementCard
+            className="mb-5"
+            eyebrow="This property"
+            title={`${roomWordPlural} & ${occupantWord.toLowerCase()}s`}
+            progress={stats.totalRooms ? Math.round((stats.occupiedRooms / stats.totalRooms) * 100) : 0}
+            badge={<div><div className="font-display text-xl font-bold leading-none">{stats.totalRooms ? Math.round((stats.occupiedRooms / stats.totalRooms) * 100) : 0}%</div><div className="mt-0.5 text-[11px] text-[#F3D9A0]">occupied</div></div>}
+            figures={[
+              { icon: FaDoorOpen, label: `Total ${roomWordPlural.toLowerCase()}`, value: stats.totalRooms },
+              { icon: FaCheckCircle, label: "Occupied", value: stats.occupiedRooms, tone: "text-[#1F6B3A]" },
+              { icon: FaDoorOpen, label: "Vacant", value: stats.vacantRooms, tone: stats.vacantRooms ? "text-[#8A5A00]" : "" },
+              { icon: FaUsers, label: `${occupantWord}s`, value: stats.tenantCount },
+              { icon: FaCommentDots, label: "Messages", value: stats.openComplaints, sub: stats.openComplaints > 0 ? "Waiting for reply" : "All clear", to: "/dashboard/staff/complaints", tone: stats.openComplaints ? "text-[#8A1C1C]" : "" },
+              { icon: FaTools, label: "Repairs", value: stats.pendingMaintenance, sub: stats.pendingMaintenance > 0 ? "Pending" : "All clear", to: "/dashboard/staff/maintenance", tone: stats.pendingMaintenance ? "text-[#8A1C1C]" : "" },
+            ]}
+          />
 
-          {/* Financial Overview */}
-          <div className="mb-5">
-            <h2 className="mb-3 text-sm font-bold text-ink-900">Financial Overview</h2>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-              <StatCard label="Total Rent Expected" value={formatNairaCompact(totalRentExpected)} title={formatNaira(totalRentExpected)} icon={FaMoneyBillWave} sub="per annum" />
-              <StatCard label="Rent Collected" value={formatNairaCompact(stats.totalCollected)} title={formatNaira(stats.totalCollected)} icon={FaCheckCircle} />
-              <StatCard label="Outstanding Balance" value={formatNairaCompact(stats.totalOwing)} title={formatNaira(stats.totalOwing)} icon={FaExclamationTriangle} />
-              <StatCard label="Collected This Month" value={formatNairaCompact(stats.collectedThisMonth)} title={formatNaira(stats.collectedThisMonth)} icon={FaMoneyBillWave} />
-              <StatCard label="Collection Rate" value={`${collectionRate}%`} icon={FaChartLine} />
-            </div>
-          </div>
+          <StatementCard
+            className="mb-5"
+            eyebrow="Money"
+            title="Rent account"
+            cols={4}
+            progress={collectionRate}
+            badge={<div><div className="font-display text-xl font-bold leading-none">{collectionRate}%</div><div className="mt-0.5 text-[11px] text-[#F3D9A0]">collected</div></div>}
+            figures={[
+              { icon: FaMoneyBillWave, label: "Rent expected", value: formatNairaCompact(totalRentExpected), sub: "per year" },
+              { icon: FaCheckCircle, label: "Collected", value: formatNairaCompact(stats.totalCollected), tone: "text-[#1F6B3A]" },
+              { icon: FaExclamationTriangle, label: "Still owing", value: formatNairaCompact(stats.totalOwing), tone: stats.totalOwing ? "text-[#8A1C1C]" : "" },
+              { icon: FaChartLine, label: "This month", value: formatNairaCompact(stats.collectedThisMonth) },
+            ]}
+          />
 
           <div className="mb-5 grid grid-cols-1 gap-6 lg:grid-cols-3">
             <IncomeOverviewChart series={stats.monthlySeries} />

@@ -34,6 +34,8 @@ import { CountUp } from "../../hooks/useCountUp";
 import BillingSection from "../../components/admin/BillingSection";
 import SupportSection from "../../components/admin/SupportSection";
 import { supportApi } from "../../api/support";
+import PageHero, { heroButton } from "../../components/dashboard/PageHero";
+import StatementCard from "../../components/dashboard/StatementCard";
 
 const SECTIONS = [
   { key: "overview", label: "Overview", icon: FaChartBar },
@@ -45,6 +47,17 @@ const SECTIONS = [
   { key: "revenue", label: "Revenue", icon: FaMoneyBillWave },
   { key: "transactions", label: "Transactions", icon: FaFileInvoiceDollar },
 ];
+
+// One line of help under each section's title.
+const SECTION_HELP = {
+  landlords: "Every landlord account, their plan and what they manage",
+  billing: "Bank details, prices and the payments landlords report",
+  support: "Messages from landlords and secretaries",
+  "properties-detail": "Each landlord's properties, rooms and shops",
+  "activity-logs": "Logins and failed attempts on landlord accounts",
+  revenue: "What RentaFlow has earned from plans",
+  transactions: "Plan payments, newest first",
+};
 
 // Status chips in the design-spec colours (all pass 4.5:1).
 const STATUS_TONE = {
@@ -85,57 +98,6 @@ function AddonPriceNote() {
       Price: ₦{price.monthly.toLocaleString("en-NG")}/month or ₦{price.yearly.toLocaleString("en-NG")}/year. Paystack's fee on rent comes out of the landlord's
       payouts.
     </span>
-  );
-}
-
-function StatCard({ label, value, count, format, icon: Icon, title, delay = 0 }) {
-  return (
-    // Entrance on the wrapper so it never fights the hover lift.
-    <div className="anim-rise min-w-0" style={{ "--d": `${delay}ms` }}>
-      <div
-        className="group h-full min-w-0 rounded-[18px] border border-[#EFE6D6] bg-white p-5 transition-[transform,box-shadow] duration-300 hover:shadow-[0_14px_30px_rgba(60,10,10,0.12)] motion-safe:hover:-translate-y-1"
-        title={title}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <p className="m-0 text-[13px] text-site-muted">{label}</p>
-          {Icon && (
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#F6E7BC] text-brand-700 transition-transform duration-300 motion-safe:group-hover:scale-110">
-              <Icon size={13} aria-hidden="true" />
-            </span>
-          )}
-        </div>
-        <p className="m-0 mt-1 break-words font-display text-[clamp(22px,6vw,26px)] font-bold tabular-nums text-site-text">
-          {count !== undefined ? <CountUp value={count} format={format} delay={delay} /> : value}
-        </p>
-      </div>
-    </div>
-  );
-}
-
-// Headline tiles on the overview: count-up figure, big faded icon, lift on hover.
-const TILE_TONES = {
-  plain: { box: "border border-[#EFE6D6] bg-white", label: "text-site-muted", sub: "text-site-muted", icon: "text-[#F1E6CC]" },
-  maroon: { box: "anim-sheen bg-gradient-to-br from-brand-700 via-[#4A0D0D] to-site-deep text-white", label: "text-[#F3D9A0]", sub: "text-[#F3D9A0]", icon: "text-white/10" },
-  red: { box: "bg-[#FBE6E6] text-[#8A1C1C]", label: "", sub: "", icon: "text-[#8A1C1C]/10" },
-  amber: { box: "bg-[#FFF1CC] text-[#6B4E00]", label: "", sub: "", icon: "text-[#6B4E00]/10" },
-};
-function OverviewTile({ label, count, format, sub, tone = "plain", icon: Icon, delay = 0, title }) {
-  const t = TILE_TONES[tone];
-  return (
-    <div className="anim-rise min-w-0" style={{ "--d": `${delay}ms` }}>
-      <div
-        style={{ "--d": `${delay}ms` }}
-        title={title}
-        className={`relative h-full overflow-hidden rounded-[18px] p-5 transition-[transform,box-shadow] duration-300 hover:shadow-[0_16px_34px_rgba(60,10,10,0.16)] motion-safe:hover:-translate-y-1 ${t.box}`}
-      >
-        {Icon && <Icon size={74} className={`pointer-events-none absolute -bottom-3 -right-2 ${t.icon}`} aria-hidden="true" />}
-        <div className={`relative text-[13px] ${t.label}`}>{label}</div>
-        <div className="relative mt-1 truncate font-display text-[30px] font-bold tabular-nums">
-          {count === null || count === undefined ? "…" : <CountUp value={count} format={format} delay={delay} />}
-        </div>
-        {sub && <div className={`relative mt-2 text-[13px] ${t.sub}`}>{sub}</div>}
-      </div>
-    </div>
   );
 }
 
@@ -181,21 +143,30 @@ function OverviewSection({ landlords, revenue, storageUsage, logs, onOpenLandlor
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4">
-        <OverviewTile label="Landlords" count={landlords.length} icon={FaUsers} sub={`${count("ACTIVE")} paid, ${count("TRIAL")} on trial`} delay={0} />
-        <OverviewTile
-          label="Revenue this month"
-          tone="maroon"
-          icon={FaMoneyBillWave}
-          count={revenue ? Number(revenue.monthlyRevenue || 0) : null}
-          format={formatNairaCompact}
-          title={revenue ? formatNaira(revenue.monthlyRevenue) : undefined}
-          sub={revenue ? `${formatNairaCompact(revenue.totalRevenue)} all time` : null}
-          delay={80}
-        />
-        <OverviewTile label="Payment due" tone="red" icon={FaTimesCircle} count={count("EXPIRED")} delay={160} />
-        <OverviewTile label="Trials" tone="amber" icon={FaHourglassHalf} count={count("TRIAL")} sub={`${trialsEndingSoon} ending within 7 days`} delay={240} />
-      </div>
+      <StatementCard
+        eyebrow="RentaFlow"
+        title="Platform at a glance"
+        cols={4}
+        progress={landlords.length ? (count("ACTIVE") / landlords.length) * 100 : 0}
+        badge={
+          <div>
+            <div className="font-display text-xl font-bold leading-none">{landlords.length ? Math.round((count("ACTIVE") / landlords.length) * 100) : 0}%</div>
+            <div className="mt-0.5 text-[11px] text-[#F3D9A0]">paying</div>
+          </div>
+        }
+        figures={[
+          { icon: FaUsers, label: "Landlords", value: <CountUp value={landlords.length} />, sub: `${count("ACTIVE")} paid · ${count("TRIAL")} trial` },
+          {
+            icon: FaMoneyBillWave,
+            label: "This month",
+            value: revenue ? formatNairaCompact(revenue.monthlyRevenue || 0) : "…",
+            sub: revenue ? `${formatNairaCompact(revenue.totalRevenue)} all time` : null,
+            tone: "text-[#1F6B3A]",
+          },
+          { icon: FaTimesCircle, label: "Payment due", value: count("EXPIRED"), tone: count("EXPIRED") ? "text-[#8A1C1C]" : "" },
+          { icon: FaHourglassHalf, label: "On trial", value: count("TRIAL"), sub: `${trialsEndingSoon} end within 7 days` },
+        ]}
+      />
 
       <div className="anim-rise flex flex-wrap gap-4" style={{ "--d": "260ms" }}>
         <div className="min-w-0 flex-[2_1_460px] rounded-[18px] border border-[#EFE6D6] bg-white px-5 pb-3 pt-1 sm:px-6">
@@ -382,7 +353,7 @@ function PropertiesDetailSection({ landlords }) {
   return (
     <div>
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-sm font-bold text-ink-900">Landlords &amp; Their Properties</h2>
+        <h2 className="m-0 font-display text-lg font-bold text-ink-900">Landlords &amp; their properties</h2>
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -464,20 +435,74 @@ function LandlordsSection({ landlords, onCreate, onEdit, onToggleActive, onDelet
 
   return (
     <div>
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Landlords signed up" count={landlords.length} icon={FaBuilding} delay={0} />
-        <StatCard label="Paid" count={paidCount} icon={FaCheckCircle} delay={70} />
-        <StatCard label="On free trial" count={trialCount} icon={FaHourglassHalf} delay={140} />
-        <StatCard label="Total rooms managed" count={totalRooms} icon={FaFileInvoiceDollar} delay={210} />
+      <StatementCard
+        className="mb-5"
+        eyebrow="Accounts"
+        title="Landlords on RentaFlow"
+        cols={4}
+        badge={
+          <button onClick={onCreate} className={`${heroButton} min-h-[40px] px-4`}>
+            <FaPlus size={11} aria-hidden="true" /> Add landlord
+          </button>
+        }
+        figures={[
+          { icon: FaBuilding, label: "Signed up", value: landlords.length },
+          { icon: FaCheckCircle, label: "Paid", value: paidCount, tone: "text-[#1F6B3A]" },
+          { icon: FaHourglassHalf, label: "On free trial", value: trialCount },
+          { icon: FaHome, label: "Rooms managed", value: totalRooms },
+        ]}
+      />
+
+      <h2 className="mb-3 font-display text-lg font-bold text-ink-900">Landlord accounts</h2>
+
+      {/* Phones and tablets: one card per landlord. */}
+      <div className="space-y-3 lg:hidden">
+        {landlords.map((l, i) => {
+          const off = l.subscriptionStatus === "CANCELED";
+          return (
+            <div key={l.id} className="anim-rise rounded-[18px] border border-[#EFE6D6] bg-white p-4" style={{ "--d": `${Math.min(i, 8) * 50}ms` }}>
+              <div className="flex items-start gap-3">
+                <Initials name={l.name} />
+                <div className="min-w-0 flex-1">
+                  <div className="break-words font-display text-[17px] font-bold leading-tight text-ink-900">{l.name}</div>
+                  <div className="break-words text-xs text-ink-500 [overflow-wrap:anywhere]">{l.email}</div>
+                </div>
+                <AccessBadge l={l} />
+              </div>
+              <dl className="m-0 mt-3 grid grid-cols-2 gap-2 text-sm">
+                {[
+                  ["Rooms", l.totalRooms],
+                  ["Tenants", l.totalTenants],
+                  ["Online rent", (l.addonActive ?? l.automaticPaymentsEnabled) ? "On" : "Off"],
+                  ["Next billing", l.nextBillingDate ? formatDate(l.nextBillingDate) : "—"],
+                ].map(([k, v]) => (
+                  <div key={k} className="rounded-xl bg-site-cream px-3 py-2">
+                    <dt className="text-[11px] font-semibold uppercase tracking-wide text-ink-400">{k}</dt>
+                    <dd className="m-0 font-semibold text-ink-900">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="m-0 mt-2 text-xs text-ink-400">Signed up {formatDate(l.createdAt)}</p>
+              <div className="mt-3 grid grid-cols-3 gap-2 border-t border-[#F3ECDF] pt-3">
+                <button onClick={() => onEdit(l)} className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#E6D8BF] text-xs font-bold text-brand-700 hover:bg-site-cream">
+                  <FaEdit size={12} aria-hidden="true" /> Edit
+                </button>
+                <button
+                  onClick={() => onToggleActive(l)}
+                  className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border text-xs font-bold ${off ? "border-[#BFE0C9] text-[#1F6B3A] hover:bg-[#E3F2E7]" : "border-[#E6D8BF] text-ink-700 hover:bg-site-cream"}`}
+                >
+                  {off ? <FaCheckCircle size={12} aria-hidden="true" /> : <FaBan size={12} aria-hidden="true" />} {off ? "Reactivate" : "Block"}
+                </button>
+                <button onClick={() => onDelete(l)} className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#F3C7C7] text-xs font-bold text-[#8A1C1C] hover:bg-[#FBE6E6]">
+                  <FaTrash size={11} aria-hidden="true" /> Delete
+                </button>
+              </div>
+            </div>
+          );
+        })}
       </div>
 
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-sm font-bold text-ink-900">Landlord accounts</h2>
-        <button onClick={onCreate} className="inline-flex items-center gap-1.5 rounded-lg bg-brand-700 min-h-[44px] px-4 text-sm font-bold text-white hover:bg-brand-800">
-          <FaPlus size={11} /> Add Landlord
-        </button>
-      </div>
-      <div className="overflow-x-auto rounded-[18px] border border-[#EFE6D6] bg-white">
+      <div className="hidden overflow-x-auto rounded-[18px] border border-[#EFE6D6] bg-white lg:block">
         <table className="stack-sm w-full sm:min-w-[820px] text-left text-sm">
           <thead>
             <tr className="text-xs font-bold uppercase text-ink-400">
@@ -574,10 +599,16 @@ function RevenueSection({ revenue, storageUsage }) {
   if (!revenue) return null;
   return (
     <div>
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-2">
-        <StatCard label="Revenue this month" count={Number(revenue.monthlyRevenue || 0)} format={formatNaira} icon={FaMoneyBillWave} delay={0} />
-        <StatCard label="Total revenue (all time)" count={Number(revenue.totalRevenue || 0)} format={formatNaira} icon={FaFileInvoiceDollar} delay={80} />
-      </div>
+      <StatementCard
+        className="mb-5"
+        eyebrow="Plan payments"
+        title="Revenue"
+        cols={2}
+        figures={[
+          { icon: FaMoneyBillWave, label: "This month", value: formatNaira(revenue.monthlyRevenue || 0), tone: "text-[#1F6B3A]" },
+          { icon: FaFileInvoiceDollar, label: "All time", value: formatNaira(revenue.totalRevenue || 0) },
+        ]}
+      />
       <div className="mb-6 rounded-[18px] border border-[#EFE6D6] bg-white p-5">
         <h3 className="mb-3 text-sm font-bold text-ink-900">Monthly Revenue (last 12 months)</h3>
         <div className="h-64">
@@ -607,8 +638,8 @@ function ActivityLogsSection({ logs, landlords, roleFilter, setRoleFilter, landl
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-sm font-bold text-ink-900">Login &amp; Activity Logs</h2>
-        <div className="flex gap-2">
+        <h2 className="m-0 font-display text-lg font-bold text-ink-900">Who logged in</h2>
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
           <select
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
@@ -634,8 +665,34 @@ function ActivityLogsSection({ logs, landlords, roleFilter, setRoleFilter, landl
       {logs.length === 0 ? (
         <div className="rounded-[18px] border border-[#EFE6D6] bg-white p-8 text-center text-sm text-ink-400">No activity recorded yet.</div>
       ) : (
-        <div className="overflow-x-auto rounded-[18px] border border-[#EFE6D6] bg-white">
-          <table className="stack-sm w-full sm:min-w-[820px] text-left text-sm">
+        <>
+        <div className="space-y-2.5 lg:hidden">
+          {logs.map((log, i) => {
+            const ok = log.action === "LOGIN_SUCCESS";
+            return (
+              <div key={log.id} className={`anim-fade rounded-[16px] border border-l-4 border-[#EFE6D6] bg-white p-3.5 ${ok ? "border-l-[#1F6B3A]" : "border-l-[#C0392B]"}`} style={{ "--d": `${Math.min(i, 12) * 35}ms` }}>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="break-words font-semibold text-ink-900 [overflow-wrap:anywhere]">{log.userName || `Unknown (${log.attemptedEmail || "no email"})`}</div>
+                    <div className="text-xs text-ink-500">
+                      {log.userRole === "SECRETARY" ? "Secretary" : log.userRole === "LANDLORD" ? "Landlord" : log.userRole}
+                      {log.landlord?.name ? ` · ${log.landlord.name}` : ""}
+                    </div>
+                  </div>
+                  <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${ok ? "bg-[#E3F2E7] text-[#1F6B3A]" : "bg-[#FBE6E6] text-[#8A1C1C]"}`}>
+                    {ok ? <FaCheckCircle size={10} aria-hidden="true" /> : <FaExclamationTriangle size={10} aria-hidden="true" />} {ok ? "Logged in" : "Failed"}
+                  </span>
+                </div>
+                <div className="mt-1.5 flex flex-wrap justify-between gap-x-3 text-xs text-ink-400">
+                  <span>{new Date(log.createdAt).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })}</span>
+                  {log.ipAddress && <span className="font-mono">{log.ipAddress}</span>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <div className="hidden overflow-x-auto rounded-[18px] border border-[#EFE6D6] bg-white lg:block">
+          <table className="w-full min-w-[820px] text-left text-sm">
             <thead>
               <tr className="text-xs font-bold uppercase text-ink-400">
                 <th className="px-4 py-3">Date &amp; Time</th>
@@ -670,6 +727,7 @@ function ActivityLogsSection({ logs, landlords, roleFilter, setRoleFilter, landl
             </tbody>
           </table>
         </div>
+        </>
       )}
     </div>
   );
@@ -678,7 +736,7 @@ function ActivityLogsSection({ logs, landlords, roleFilter, setRoleFilter, landl
 function TransactionsSection({ transactions }) {
   return (
     <div>
-      <h2 className="mb-3 text-sm font-bold text-ink-900">Billing Transactions</h2>
+      <h2 className="mb-3 font-display text-lg font-bold text-ink-900">Billing transactions</h2>
       {transactions.length === 0 ? (
         <div className="rounded-[18px] border border-[#EFE6D6] bg-white p-8 text-center text-sm text-ink-400">
           No billing transactions yet — this fills in once Paystack subscription billing is wired up.
@@ -689,7 +747,8 @@ function TransactionsSection({ transactions }) {
             <thead>
               <tr className="text-xs font-bold uppercase text-ink-400">
                 <th className="px-4 py-3">Landlord</th>
-                  <th className="px-4 py-3">Amount</th>
+                <th className="px-4 py-3">Plan</th>
+                <th className="px-4 py-3">Amount</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Reference</th>
                 <th className="px-4 py-3">Date</th>
@@ -889,22 +948,12 @@ export default function AdminDashboard() {
       </aside>
 
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-7 sm:py-7">
-        <div className="anim-fade mb-6 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="m-0 flex items-center gap-2 text-sm text-site-muted">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F6E7BC] px-2.5 py-0.5 text-xs font-bold text-brand-700">
-                <FaCrown size={10} aria-hidden="true" /> Super admin
-              </span>
-              {greetingNow()}, {user.fullName?.split(" ")[0]}
-            </p>
-            <h1 className="m-0 mt-1.5 font-display text-[30px] font-bold sm:text-[34px]">
-              {section === "overview" ? "Platform overview" : SECTIONS.find((s) => s.key === section)?.label}
-            </h1>
-          </div>
-          <span className="text-sm font-semibold text-site-muted">
-            {new Date().toLocaleDateString("en-NG", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Lagos" })}
-          </span>
-        </div>
+        <PageHero
+          icon={section === "overview" ? FaCrown : SECTIONS.find((s) => s.key === section)?.icon}
+          eyebrow={`Super admin · ${greetingNow()}, ${user.fullName?.split(" ")[0] || ""}`}
+          title={section === "overview" ? "Platform overview" : SECTIONS.find((s) => s.key === section)?.label}
+          subtitle={SECTION_HELP[section] || new Date().toLocaleDateString("en-NG", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Lagos" })}
+        />
 
         {error && <div className="mb-4 rounded-xl bg-[#FBE6E6] px-4 py-3 text-sm font-medium text-[#8A1C1C]">{error}</div>}
 

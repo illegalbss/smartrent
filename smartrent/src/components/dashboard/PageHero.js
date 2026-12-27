@@ -24,7 +24,7 @@ export default function PageHero({ icon: Icon, eyebrow, title, subtitle, stats =
           {stats.map((s) => (
             <div key={s.label} className="min-w-0 rounded-xl bg-white/10 px-3 py-2.5 ring-1 ring-white/15">
               <div className="truncate font-display text-lg font-bold leading-tight sm:text-xl">{s.value}</div>
-              <div className="truncate text-[11px] text-[#F3D9A0]">{s.label}</div>
+              <div className="text-[11px] leading-tight text-[#F3D9A0]">{s.label}</div>
             </div>
           ))}
         </div>
