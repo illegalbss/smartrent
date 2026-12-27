@@ -23,6 +23,7 @@ import { accountsApi } from "../../../api/accounts";
 import { propertiesApi } from "../../../api/properties";
 import { useDocumentPreview } from "../../../components/documents/DocumentPreview";
 import StatementCard from "../../../components/dashboard/StatementCard";
+import Modal from "../../../components/Modal";
 
 // One screen, three views of the same accounts:
 //   mode="general"  — all properties and stores together
@@ -76,6 +77,7 @@ export default function Accounts({ mode = "general" }) {
   const [propertyFilter, setPropertyFilter] = useState("ALL");
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [showAllPayments, setShowAllPayments] = useState(false);
+  const [pickStoreProperty, setPickStoreProperty] = useState(false);
 
   const propertyId = mode === "property" ? params.get("id") || "" : "";
 
@@ -143,12 +145,29 @@ export default function Accounts({ mode = "general" }) {
       subtitle={subtitle}
       actions={
         mode === "stores" ? (
-          <Link
-            to={properties[0] ? `/dashboard/staff/properties/${properties[0].id}?add=store` : "/dashboard/staff/properties?add=1"}
-            className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-brand-700 px-4 text-sm font-bold text-white hover:bg-brand-800 ${ring}`}
-          >
-            <FaPlus size={12} aria-hidden="true" /> Add store
-          </Link>
+          properties.length === 1 ? (
+            <Link
+              to={`/dashboard/staff/properties/${properties[0].id}?add=store`}
+              className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-brand-700 px-4 text-sm font-bold text-white hover:bg-brand-800 ${ring}`}
+            >
+              <FaPlus size={12} aria-hidden="true" /> Add store
+            </Link>
+          ) : properties.length === 0 ? (
+            <Link
+              to="/dashboard/staff/properties?add=1"
+              className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-brand-700 px-4 text-sm font-bold text-white hover:bg-brand-800 ${ring}`}
+            >
+              <FaPlus size={12} aria-hidden="true" /> Add store
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setPickStoreProperty(true)}
+              className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-brand-700 px-4 text-sm font-bold text-white hover:bg-brand-800 ${ring}`}
+            >
+              <FaPlus size={12} aria-hidden="true" /> Add store
+            </button>
+          )
         ) : null
       }
     >
@@ -550,6 +569,35 @@ export default function Accounts({ mode = "general" }) {
           </section>
         </>
       )}
+      {/* Which building is the new store in? Stores (commercial) buildings first. */}
+      <Modal open={pickStoreProperty} title="Which property is the store in?" onClose={() => setPickStoreProperty(false)}>
+        <p className="mb-3 text-sm text-ink-500">Choose the building, then fill in the store details.</p>
+        <div className="space-y-2">
+          {[...properties]
+            .sort((a, b) => (b.propertyType === "COMMERCIAL") - (a.propertyType === "COMMERCIAL") || a.name.localeCompare(b.name))
+            .map((p) => (
+              <Link
+                key={p.id}
+                to={`/dashboard/staff/properties/${p.id}?add=store`}
+                className={`flex min-h-[52px] items-center justify-between gap-3 rounded-xl border border-[#E6D8BF] bg-white px-4 py-2.5 hover:bg-[#FBF3E2] ${ring}`}
+              >
+                <span className="min-w-0">
+                  <span className="block break-words font-semibold text-ink-900">{p.name}</span>
+                  {p.address && <span className="block break-words text-xs text-ink-500">{p.address}</span>}
+                </span>
+                <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${p.propertyType === "COMMERCIAL" ? "bg-[#F6E7BC] text-brand-700" : "bg-[#EEEAE3] text-[#4A443D]"}`}>
+                  {p.propertyType === "COMMERCIAL" ? "Shops" : "Rooms"}
+                </span>
+              </Link>
+            ))}
+          <Link
+            to="/dashboard/staff/properties?add=1"
+            className={`flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-dashed border-[#D9CFBD] text-sm font-bold text-brand-700 hover:bg-[#FBF3E2] ${ring}`}
+          >
+            <FaPlus size={11} aria-hidden="true" /> It is in a new building
+          </Link>
+        </div>
+      </Modal>
     </DashboardShell>
   );
 }

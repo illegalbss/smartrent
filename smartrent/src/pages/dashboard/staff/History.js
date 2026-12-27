@@ -62,7 +62,10 @@ const ACTION_LABEL = {
   PAYOUT_ACCOUNT_CHANGED: "Payout account changed",
   PROFILE_UPDATED: "Profile updated",
   PASSWORD_CHANGED: "Password changed",
+  ACCOUNT_REPORT_GENERATED: "Account report generated",
 };
+// Any action without a label above still reads as words, never a code.
+const labelFor = (action) => ACTION_LABEL[action] || String(action || "").toLowerCase().replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 // Red for things that remove or end something (and the payout bank account,
 // where a change redirects money); amber for edits; green for additions.
 function actionTone(action) {
@@ -128,7 +131,7 @@ function staffEntry(log) {
     kind: CATEGORY_KIND[log.category] || "TEAM",
     at: log.createdAt,
     who: `${log.actorName} (${ROLE[log.actorRole] || log.actorRole})`,
-    event: { label: ACTION_LABEL[log.action] || log.action, tone: actionTone(log.action) },
+    event: { label: labelFor(log.action), tone: actionTone(log.action) },
     details: log.summary + (log.ipAddress ? ` · IP ${log.ipAddress}` : ""),
   };
 }
@@ -227,12 +230,12 @@ export default function History() {
       />
       <div className="mb-4 flex flex-wrap items-center justify-end gap-3 empty:hidden">
         {isLandlord && people.length > 1 && (
-          <label className="flex items-center gap-2 text-sm font-semibold text-site-text">
+          <label className="flex w-full items-center gap-2 text-sm font-semibold text-site-text sm:w-auto">
             Person
             <select
               value={person}
               onChange={(e) => setPerson(e.target.value)}
-              className={`min-h-[44px] rounded-xl border-[1.5px] border-[#D9CFBD] bg-white px-3 text-sm font-medium ${ring}`}
+              className={`min-h-[44px] min-w-0 flex-1 rounded-xl border-[1.5px] border-[#D9CFBD] bg-white px-3 text-sm font-medium sm:flex-none ${ring}`}
             >
               <option value="ALL">Everyone</option>
               {people.map((p) => (

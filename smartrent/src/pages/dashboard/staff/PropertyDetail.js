@@ -330,9 +330,9 @@ export default function PropertyDetail() {
               ) : (
                 <span className="flex h-full w-full items-center justify-center text-brand-700"><FaBuilding size={18} aria-hidden="true" /></span>
               )}
-            eyebrow={[isCommercial ? "Store" : "Residential", property.ownershipType === "ORGANIZATION" ? "Organization" : "Personal", `ID ${property.id.slice(0, 8).toUpperCase()}`].join(" · ")}
+            eyebrow={[isCommercial ? "Store" : "Residential", property.ownershipType === "ORGANIZATION" ? "Organization" : "Personal"].join(" · ")}
             title={property.name}
-            subtitle={property.address}
+            subtitle={`${property.address} · ID ${property.id.slice(0, 8).toUpperCase()}`}
           />
             <div className="relative mb-4 sm:flex sm:justify-end" ref={settingsRef}>
               <button
