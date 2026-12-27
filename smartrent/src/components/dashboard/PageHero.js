@@ -1,12 +1,14 @@
 // Maroon page header used across the dashboards: icon, title, one line of
 // help, optional figures and an optional main button.
-export default function PageHero({ icon: Icon, eyebrow, title, subtitle, stats = [], action }) {
+export default function PageHero({ icon: Icon, image, eyebrow, title, subtitle, stats = [], action }) {
   return (
     <div className="anim-rise relative mb-5 overflow-hidden rounded-[22px] bg-gradient-to-br from-brand-700 via-[#6E1F1F] to-[#3E0B0B] px-5 py-5 text-white shadow-[0_10px_30px_rgba(60,10,10,0.16)] sm:px-7" style={{ "--d": "0ms" }}>
       <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-gold-500/15" aria-hidden="true" />
       <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
-          {Icon && (
+          {image ? (
+            <span className="mt-0.5 h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-gold-500 ring-2 ring-gold-500/60">{image}</span>
+          ) : Icon && (
             <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gold-500 text-brand-700">
               <Icon size={18} aria-hidden="true" />
             </span>

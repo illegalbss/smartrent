@@ -27,6 +27,8 @@ import { paymentsApi } from "../../../api/payments";
 import { whatsappUrl, loginLinkMessage } from "../../../utils/whatsapp";
 import LoginLinksList from "../../../components/dashboard/LoginLinksList";
 import useAutoRefresh from "../../../hooks/useAutoRefresh";
+import PageHero, { heroButton } from "../../../components/dashboard/PageHero";
+import { unitName } from "../../../utils/unitName";
 
 const PAYMENT_TONE = { PAID: "green", PARTIAL: "amber", OWING: "red", NO_PAYMENTS: "ink" };
 const PAYMENT_LABEL = { PAID: "Paid", PARTIAL: "Partial", OWING: "Outstanding", NO_PAYMENTS: "No Payments" };
@@ -364,8 +366,8 @@ export default function PropertyTenants() {
   }
 
   return (
-    <DashboardShell navItems={STAFF_NAV} title={property ? `${occupantWordPlural} — ${property.name}` : "Tenants"} subtitle={`${occupantWordPlural} for this property only`}>
-      <nav className="mb-4 flex items-center gap-1.5 text-xs font-semibold text-ink-400">
+    <DashboardShell navItems={STAFF_NAV} hideHeading title={property ? `${occupantWordPlural} — ${property.name}` : "Tenants"} subtitle={`${occupantWordPlural} for this property only`}>
+      <nav className="mb-3 flex flex-wrap items-center gap-1.5 text-xs font-semibold text-ink-400">
         <Link to="/dashboard/staff" className="hover:text-brand-600">Dashboard</Link>
         <FaChevronRight size={9} />
         <Link to="/dashboard/staff/properties" className="hover:text-brand-600">Properties</Link>
@@ -383,90 +385,82 @@ export default function PropertyTenants() {
       )}
 
       {property && (
-        <div className="mb-5 flex flex-col gap-4 rounded-2xl border border-ink-100 bg-white p-5 shadow-card lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center gap-4">
-            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-ink-50">
-              <PropertyThumb property={property} />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg font-extrabold text-ink-900">{property.name}</h2>
-                <Badge tone="green">Active</Badge>
-              </div>
-              <p className="text-xs text-ink-400">{property.address}</p>
-              <div className="mt-1.5 flex flex-wrap gap-3 text-xs font-semibold text-ink-500">
-                <span className="flex items-center gap-1"><FaDoorOpen size={11} /> {property.stats.totalRooms} {roomWordPlural}</span>
-                <span className="flex items-center gap-1"><FaBuilding size={11} /> {property.stats.occupiedRooms} Occupied</span>
-                <span className="flex items-center gap-1"><FaDoorOpen size={11} /> {property.stats.vacantRooms} Vacant</span>
-                <span className="flex items-center gap-1"><FaUsers size={11} /> {property.stats.tenantCount} {occupantWordPlural}</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-            <div className="min-w-0">
-              <div className="whitespace-nowrap text-[10px] font-semibold uppercase text-ink-400">Collected This Month</div>
-              <div className="truncate text-base font-extrabold text-green-600" title={formatNaira(monthlyIncome)}>{formatNairaCompact(monthlyIncome)}</div>
-            </div>
-            <div className="min-w-0">
-              <div className="whitespace-nowrap text-[10px] font-semibold uppercase text-ink-400">Outstanding</div>
-              <div className="truncate text-base font-extrabold text-red-600" title={formatNaira(property.stats.totalOwing)}>{formatNairaCompact(property.stats.totalOwing)}</div>
-            </div>
+        <>
+          <PageHero
+            image={<PropertyThumb property={property} />}
+            eyebrow={`${occupantWordPlural} in this property`}
+            title={property.name}
+            subtitle={property.address}
+            stats={[
+              { label: `${roomWordPlural} let`, value: `${property.stats.occupiedRooms} / ${property.stats.totalRooms}` },
+              { label: "Collected this month", value: formatNairaCompact(monthlyIncome) },
+              { label: "Still owing", value: formatNairaCompact(property.stats.totalOwing) },
+            ]}
+            action={
+              <button onClick={() => setShowModal(true)} className={`${heroButton} w-full sm:w-auto`}>
+                <FaPlus size={12} aria-hidden="true" /> Add {occupantWord.toLowerCase()}
+              </button>
+            }
+          />
+          <div className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
             <button
               onClick={() => setShowLoginLinks(true)}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#25D366] px-4 py-2.5 text-sm font-bold text-white hover:opacity-90"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#1F8F4E] px-4 text-sm font-bold text-white transition hover:bg-[#1A7A43]"
             >
-              <FaWhatsapp size={14} /> Send Login Links
+              <FaWhatsapp size={15} aria-hidden="true" /> Login links
             </button>
-            <button onClick={() => setConfirmPrint(true)} className="inline-flex items-center gap-2 rounded-xl bg-ink-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-ink-800">
-              <FaFileExport size={12} /> Export
+            <button
+              onClick={() => setConfirmPrint(true)}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#E6D8BF] bg-white px-4 text-sm font-bold text-brand-700 transition hover:bg-[#FBF3E2]"
+            >
+              <FaFileExport size={13} aria-hidden="true" /> Rent report
             </button>
+            <span className="col-span-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-ink-500 sm:ml-auto">
+              <span className="flex items-center gap-1"><FaDoorOpen size={11} aria-hidden="true" /> {property.stats.vacantRooms} vacant</span>
+              <span className="flex items-center gap-1"><FaUsers size={11} aria-hidden="true" /> {property.stats.tenantCount} {occupantWordPlural.toLowerCase()}</span>
+              <span className="flex items-center gap-1"><FaBuilding size={11} aria-hidden="true" /> {property.stats.occupiedRooms} occupied</span>
+            </span>
           </div>
-        </div>
+        </>
       )}
 
-      <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-1 flex-wrap items-center gap-2">
-          <div className="relative min-w-[220px] flex-1">
+      <div className="mb-5 rounded-[18px] border border-[#EFE6D6] bg-white p-3">
+        <div className="grid grid-cols-2 gap-2 lg:flex lg:flex-wrap lg:items-center">
+          <div className="relative col-span-2 lg:min-w-[220px] lg:flex-1">
             <FaSearch size={13} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={`Search ${occupantWordPlural.toLowerCase()}…`}
-              className="w-full rounded-xl border border-ink-200 bg-white py-2.5 pl-10 pr-3.5 text-sm text-ink-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+              data-no-dirty
+              className="w-full rounded-xl border border-ink-200 bg-site-cream py-2.5 pl-10 pr-3.5 text-sm text-ink-900 outline-none focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-100"
             />
           </div>
-          <select value={paymentFilter} onChange={(e) => setPaymentFilter(e.target.value)} className="rounded-xl border border-ink-200 bg-white px-3 py-2.5 text-sm font-semibold text-ink-700 outline-none focus:border-brand-500">
+          <select value={paymentFilter} onChange={(e) => setPaymentFilter(e.target.value)} className="min-h-[44px] w-full min-w-0 rounded-xl border border-ink-200 bg-white px-3 text-sm font-semibold text-ink-700 outline-none focus:border-brand-500 lg:w-auto">
             <option value="ALL">All Payment Status</option>
             <option value="PAID">Paid</option>
             <option value="PARTIAL">Partial</option>
             <option value="OWING">Outstanding</option>
             <option value="NO_PAYMENTS">No Payments</option>
           </select>
-          <select value={leaseFilter} onChange={(e) => setLeaseFilter(e.target.value)} className="rounded-xl border border-ink-200 bg-white px-3 py-2.5 text-sm font-semibold text-ink-700 outline-none focus:border-brand-500">
+          <select value={leaseFilter} onChange={(e) => setLeaseFilter(e.target.value)} className="min-h-[44px] w-full min-w-0 rounded-xl border border-ink-200 bg-white px-3 text-sm font-semibold text-ink-700 outline-none focus:border-brand-500 lg:w-auto">
             <option value="ALL">All Lease Status</option>
             <option value="ACTIVE">Active</option>
             <option value="EXPIRING">Lease Ending Soon</option>
             <option value="EXPIRED">Expired</option>
           </select>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-xl border border-ink-200 bg-white px-3 py-2.5 text-sm font-semibold text-ink-700 outline-none focus:border-brand-500">
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="min-h-[44px] w-full min-w-0 rounded-xl border border-ink-200 bg-white px-3 text-sm font-semibold text-ink-700 outline-none focus:border-brand-500 lg:w-auto">
             <option value="ALL">All Status</option>
             <option value="ACTIVE">Activated</option>
             <option value="PENDING">Invite Pending</option>
           </select>
-          <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="rounded-xl border border-ink-200 bg-white px-3 py-2.5 text-sm font-semibold text-ink-700 outline-none focus:border-brand-500">
+          <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="min-h-[44px] w-full min-w-0 rounded-xl border border-ink-200 bg-white px-3 text-sm font-semibold text-ink-700 outline-none focus:border-brand-500 lg:w-auto">
             <option value="NEWEST">Sort: Newest</option>
             <option value="NAME">Sort: Name</option>
             <option value="OUTSTANDING">Sort: Outstanding</option>
             <option value="NEXT_DUE">Sort: Next Due</option>
           </select>
         </div>
-        <button
-          onClick={() => setShowModal(true)}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-brand-600"
-        >
-          <FaPlus size={12} /> Add {occupantWord}
-        </button>
       </div>
 
       {tenants && filteredSorted.length === 0 && (
@@ -474,8 +468,73 @@ export default function PropertyTenants() {
       )}
 
       {pageItems.length > 0 && (
-        <div className="overflow-x-auto rounded-2xl border border-ink-100 bg-white shadow-card">
-          <table className="stack-sm w-full sm:min-w-[880px] text-left text-sm">
+        <div className="overflow-hidden rounded-[18px] border border-[#EFE6D6] bg-white lg:shadow-card">
+          {/* Phones and tablets: one card per person, unit first. */}
+          <ul className="m-0 list-none divide-y divide-[#F3ECDF] p-0 lg:hidden">
+            {pageItems.map((t, i) => {
+              const status = t.lastPaymentStatus || "NO_PAYMENTS";
+              const lease = leaseState(t);
+              const sn = (page - 1) * PAGE_SIZE + i + 1;
+              return (
+                <li key={t.id} className="anim-fade p-4" style={{ "--d": `${Math.min(i, 10) * 40}ms` }}>
+                  <div className="flex items-start gap-3">
+                    <Avatar entity={t} photoSrc={tenantsApi.photoUrl(t.id)} size="h-11 w-11 text-xs" />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[11px] font-bold uppercase tracking-wide text-ink-400">{t.room?.roomNumber ? unitName(t.room.roomNumber, isCommercial) : "No room"}</div>
+                      <Link to={`/dashboard/staff/tenants/${t.id}`} className="block break-words font-display text-[17px] font-bold leading-tight text-ink-900 hover:text-brand-700">
+                        {t.name}
+                      </Link>
+                      {t.phone && <a href={`tel:${t.phone}`} className="text-xs font-semibold text-ink-500">{t.phone}</a>}
+                    </div>
+                    <Badge tone={t.isOverdue ? "red" : PAYMENT_TONE[status]}>{t.isOverdue ? "Overdue" : PAYMENT_LABEL[status]}</Badge>
+                  </div>
+                  <dl className="m-0 mt-3 grid grid-cols-3 gap-2 text-sm">
+                    <div className="rounded-xl bg-site-cream px-2.5 py-2">
+                      <dt className="text-[10px] font-bold uppercase tracking-wide text-ink-400">Owing</dt>
+                      <dd className={`m-0 font-bold ${t.outstanding > 0 ? "text-[#8A1C1C]" : "text-[#1F6B3A]"}`}>{formatNairaCompact(t.outstanding || 0)}</dd>
+                    </div>
+                    <div className="rounded-xl bg-site-cream px-2.5 py-2">
+                      <dt className="text-[10px] font-bold uppercase tracking-wide text-ink-400">Next due</dt>
+                      <dd className="m-0 font-semibold text-ink-900">{t.nextDueDate ? new Date(t.nextDueDate).toLocaleDateString("en-NG", { day: "numeric", month: "short" }) : "—"}</dd>
+                    </div>
+                    <div className="rounded-xl bg-site-cream px-2.5 py-2">
+                      <dt className="text-[10px] font-bold uppercase tracking-wide text-ink-400">Lease ends</dt>
+                      <dd className={`m-0 font-semibold ${lease === "EXPIRED" ? "text-[#8A1C1C]" : lease === "EXPIRING" ? "text-[#8A5A00]" : "text-ink-900"}`}>
+                        {t.dateExpiration ? new Date(t.dateExpiration).toLocaleDateString("en-NG", { month: "short", year: "numeric" }) : "—"}
+                      </dd>
+                    </div>
+                  </dl>
+                  <div className="mt-3 grid grid-cols-[1fr_auto_auto] gap-2">
+                    <Link
+                      to={`/dashboard/staff/tenants/${t.id}`}
+                      className="cta-shine inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-brand-700 px-3 text-sm font-bold text-white hover:bg-brand-800"
+                    >
+                      Open profile <FaChevronRight size={10} aria-hidden="true" />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setStatementTarget(t)}
+                      aria-label={`${sn}: print ${t.name}'s account statement`}
+                      className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#E6D8BF] px-3 text-xs font-bold text-brand-700 hover:bg-[#FBF3E2]"
+                    >
+                      Statement
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget(t)}
+                      aria-label={`Delete ${t.name}`}
+                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[#F3C7C7] text-[#8A1C1C] hover:bg-[#FBE6E6]"
+                    >
+                      <FaTrash size={12} aria-hidden="true" />
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+
+          <div className="hidden overflow-x-auto lg:block">
+          <table className="w-full min-w-[880px] text-left text-sm">
             <thead className="border-b border-ink-100 bg-ink-50 text-xs font-bold uppercase tracking-wide text-ink-500">
               <tr>
                 <th className="px-4 py-3" title="Click a number to print that tenant's account statement">S/N</th>
@@ -561,16 +620,17 @@ export default function PropertyTenants() {
               })}
             </tbody>
           </table>
+          </div>
 
           <div className="flex flex-col items-center justify-between gap-3 border-t border-ink-100 px-4 py-3.5 sm:flex-row">
             <p className="text-xs text-ink-400">
-              Showing {(page - 1) * PAGE_SIZE + 1} to {Math.min(page * PAGE_SIZE, filteredSorted.length)} of {filteredSorted.length} tenants
+              Showing {(page - 1) * PAGE_SIZE + 1} to {Math.min(page * PAGE_SIZE, filteredSorted.length)} of {filteredSorted.length} {occupantWordPlural.toLowerCase()}
             </p>
             <div className="flex items-center gap-1.5">
               <button
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page === 1}
-                className="rounded-lg border border-ink-200 px-3 py-1.5 text-xs font-bold text-ink-600 hover:bg-ink-50 disabled:opacity-40"
+                className="min-h-[40px] rounded-lg border border-ink-200 px-3 text-xs font-bold text-ink-600 hover:bg-ink-50 disabled:opacity-40"
               >
                 Prev
               </button>
@@ -578,7 +638,7 @@ export default function PropertyTenants() {
               <button
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page === totalPages}
-                className="rounded-lg border border-ink-200 px-3 py-1.5 text-xs font-bold text-ink-600 hover:bg-ink-50 disabled:opacity-40"
+                className="min-h-[40px] rounded-lg border border-ink-200 px-3 text-xs font-bold text-ink-600 hover:bg-ink-50 disabled:opacity-40"
               >
                 Next
               </button>
