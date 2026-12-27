@@ -437,20 +437,20 @@ export default function PropertyTenants() {
             />
           </div>
           <select value={paymentFilter} onChange={(e) => setPaymentFilter(e.target.value)} className="min-h-[44px] w-full min-w-0 rounded-xl border border-ink-200 bg-white px-3 text-sm font-semibold text-ink-700 outline-none focus:border-brand-500 lg:w-auto">
-            <option value="ALL">All Payment Status</option>
+            <option value="ALL">All payments</option>
             <option value="PAID">Paid</option>
             <option value="PARTIAL">Partial</option>
             <option value="OWING">Outstanding</option>
             <option value="NO_PAYMENTS">No Payments</option>
           </select>
           <select value={leaseFilter} onChange={(e) => setLeaseFilter(e.target.value)} className="min-h-[44px] w-full min-w-0 rounded-xl border border-ink-200 bg-white px-3 text-sm font-semibold text-ink-700 outline-none focus:border-brand-500 lg:w-auto">
-            <option value="ALL">All Lease Status</option>
+            <option value="ALL">All leases</option>
             <option value="ACTIVE">Active</option>
             <option value="EXPIRING">Lease Ending Soon</option>
             <option value="EXPIRED">Expired</option>
           </select>
           <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="min-h-[44px] w-full min-w-0 rounded-xl border border-ink-200 bg-white px-3 text-sm font-semibold text-ink-700 outline-none focus:border-brand-500 lg:w-auto">
-            <option value="ALL">All Status</option>
+            <option value="ALL">All logins</option>
             <option value="ACTIVE">Activated</option>
             <option value="PENDING">Invite Pending</option>
           </select>

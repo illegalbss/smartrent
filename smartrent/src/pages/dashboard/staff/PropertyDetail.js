@@ -23,6 +23,7 @@ import { IncomeOverviewChart, PaymentStatusChart } from "../../../components/das
 import Modal from "../../../components/Modal";
 import ConfirmDialog from "../../../components/ConfirmDialog";
 import FormField from "../../../components/FormField";
+import PageHero from "../../../components/dashboard/PageHero";
 import StatementCard from "../../../components/dashboard/StatementCard";
 import AuthImage from "../../../components/AuthImage";
 import { STAFF_NAV } from "../../../config/navigation";
@@ -311,10 +312,10 @@ export default function PropertyDetail() {
   });
 
   return (
-    <DashboardShell navItems={STAFF_NAV} title={property?.name || "Property"} subtitle={property?.address}>
+    <DashboardShell navItems={STAFF_NAV} hideHeading title={property?.name || "Property"} subtitle={property?.address}>
       <button
         onClick={() => navigate("/dashboard/staff/properties")}
-        className="mb-5 inline-flex items-center gap-1.5 text-sm font-semibold text-ink-500 hover:text-brand-600"
+        className="mb-3 inline-flex min-h-[40px] items-center gap-1.5 text-sm font-semibold text-ink-500 hover:text-brand-600"
       >
         <FaArrowLeft size={12} /> Back to Properties
       </button>
@@ -323,49 +324,25 @@ export default function PropertyDetail() {
 
       {property && (
         <>
-          {/* Header: cover photo + identity */}
-          <div className="mb-5 overflow-hidden rounded-2xl border border-ink-100 bg-ink-50">
-            <div className="flex h-48 items-center justify-center sm:h-60">
-              {property.hasPhoto ? (
-                <AuthImage
-                  src={propertiesApi.photoUrl(property.id)}
-                  alt={property.name}
-                  className="h-full w-full object-cover"
-                  fallback={<FaBuilding size={36} className="text-ink-300" />}
-                />
+          <PageHero
+            image={property.hasPhoto ? (
+                <AuthImage src={propertiesApi.photoUrl(property.id)} alt="" className="h-full w-full object-cover" fallback={<span className="flex h-full w-full items-center justify-center text-brand-700"><FaBuilding size={18} /></span>} />
               ) : (
-                <FaBuilding size={36} className="text-ink-300" />
+                <span className="flex h-full w-full items-center justify-center text-brand-700"><FaBuilding size={18} aria-hidden="true" /></span>
               )}
-            </div>
-            <label className="flex cursor-pointer items-center justify-center gap-1.5 border-t border-ink-100 bg-white py-2.5 text-xs font-bold text-ink-600 hover:bg-ink-50">
-              <FaCamera size={11} /> {photoUploading ? "Uploading…" : property.hasPhoto ? "Change Photo" : "Upload Property Photo"}
-              <input type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} disabled={photoUploading} />
-            </label>
-          </div>
-
-          <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h2 className="text-xl font-extrabold text-ink-900">{property.name}</h2>
-                <Badge tone="green">Active Property</Badge>
-                {isCommercial && <Badge tone="amber">Store</Badge>}
-                <Badge tone={property.ownershipType === "ORGANIZATION" ? "brand" : "ink"}>
-                  {property.ownershipType === "ORGANIZATION" ? "Organization" : "Personal"}
-                </Badge>
-              </div>
-              <p className="mt-1 text-sm text-ink-500">{property.address}</p>
-              <p className="mt-1 text-xs font-mono text-ink-400">Property ID: {property.id.slice(0, 8).toUpperCase()}</p>
-            </div>
-
-            <div className="relative" ref={settingsRef}>
+            eyebrow={[isCommercial ? "Store" : "Residential", property.ownershipType === "ORGANIZATION" ? "Organization" : "Personal", `ID ${property.id.slice(0, 8).toUpperCase()}`].join(" · ")}
+            title={property.name}
+            subtitle={property.address}
+          />
+            <div className="relative mb-4 sm:flex sm:justify-end" ref={settingsRef}>
               <button
                 onClick={() => setSettingsOpen((o) => !o)}
-                className="inline-flex items-center gap-2 rounded-xl border border-ink-200 bg-white px-4 py-2.5 text-sm font-bold text-ink-700 shadow-card transition hover:border-brand-300"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#E6D8BF] bg-white px-4 text-sm font-bold text-brand-700 transition hover:bg-[#FBF3E2] sm:w-auto"
               >
-                Property Settings <FaChevronDown size={11} />
+                Property settings <FaChevronDown size={11} aria-hidden="true" />
               </button>
               {settingsOpen && (
-                <div className="absolute right-0 top-12 z-20 w-52 rounded-xl border border-ink-100 bg-white py-1.5 shadow-soft">
+                <div className="absolute left-0 right-0 top-12 z-20 sm:left-auto sm:w-52 rounded-xl border border-ink-100 bg-white py-1.5 shadow-soft">
                   <button
                     onClick={() => {
                       setSettingsOpen(false);
@@ -387,6 +364,26 @@ export default function PropertyDetail() {
                 </div>
               )}
             </div>
+
+
+          {/* Cover photo */}
+          <div className="mb-5 overflow-hidden rounded-[18px] border border-[#EFE6D6] bg-white">
+            <div className="flex h-40 items-center justify-center bg-site-cream sm:h-56">
+              {property.hasPhoto ? (
+                <AuthImage
+                  src={propertiesApi.photoUrl(property.id)}
+                  alt={property.name}
+                  className="h-full w-full object-cover"
+                  fallback={<FaBuilding size={36} className="text-ink-300" />}
+                />
+              ) : (
+                <FaBuilding size={36} className="text-ink-300" />
+              )}
+            </div>
+            <label className="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 border-t border-[#F3ECDF] text-xs font-bold text-brand-700 hover:bg-[#FBF3E2]">
+              <FaCamera size={11} aria-hidden="true" /> {photoUploading ? "Uploading…" : property.hasPhoto ? "Change photo" : "Upload property photo"}
+              <input type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} disabled={photoUploading} />
+            </label>
           </div>
 
           {/* Rooms and people, then money: one statement card each. */}

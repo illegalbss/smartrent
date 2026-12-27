@@ -6,6 +6,7 @@ import { Card, Badge, formatDate } from "../../../components/dashboard/UiKit";
 import FormField from "../../../components/FormField";
 import { STAFF_NAV } from "../../../config/navigation";
 import { billingApi } from "../../../api/billing";
+import PageHero from "../../../components/dashboard/PageHero";
 import { rememberBillingStatus } from "../../../components/dashboard/BillingBanner";
 
 const naira = (n) => `₦${Number(n || 0).toLocaleString("en-NG")}`;
@@ -101,7 +102,8 @@ export default function Subscription() {
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   return (
-    <DashboardShell navItems={STAFF_NAV} title="Subscription" subtitle="Your RentaFlow plan, and how to pay for it">
+    <DashboardShell hideHeading navItems={STAFF_NAV} title="Subscription" subtitle="Your RentaFlow plan, and how to pay for it">
+      <PageHero icon={FaCrown} eyebrow="RentaFlow plan" title="Subscription" subtitle="Your plan, when it renews, and how to pay for it" />
       {error && <div className="mb-4 rounded-xl bg-[#FBE6E6] px-4 py-3 text-sm font-medium text-[#8A1C1C]">{error}</div>}
       {s && (
         <div className="mx-auto max-w-3xl space-y-4">

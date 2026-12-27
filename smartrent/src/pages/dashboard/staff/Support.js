@@ -8,6 +8,7 @@ import { STAFF_NAV } from "../../../config/navigation";
 import { supportApi } from "../../../api/support";
 import { searchHelp } from "../../../config/helpArticles";
 import { useAuth } from "../../../context/AuthContext";
+import PageHero from "../../../components/dashboard/PageHero";
 import useAutoRefresh from "../../../hooks/useAutoRefresh";
 
 const STATUS = { OPEN: ["amber", "Waiting for RentaFlow"], ANSWERED: ["green", "RentaFlow replied"], CLOSED: ["ink", "Closed"] };
@@ -145,7 +146,8 @@ export default function Support() {
   }
 
   return (
-    <DashboardShell navItems={STAFF_NAV} title="Help & Support" subtitle="Find an answer, or message RentaFlow">
+    <DashboardShell hideHeading navItems={STAFF_NAV} title="Help & Support" subtitle="Find an answer, or message RentaFlow">
+      <PageHero icon={FaHeadset} eyebrow="We are here to help" title="Help & support" subtitle="Find a quick answer, or send RentaFlow a message" />
       {error && <div className="mb-4 rounded-xl bg-[#FBE6E6] px-4 py-3 text-sm font-medium text-[#8A1C1C]">{error}</div>}
       <div className="mx-auto max-w-3xl space-y-4">
         {openId ? (

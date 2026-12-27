@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { FaFilePdf, FaBuilding, FaStore, FaGlobeAfrica, FaExclamationCircle, FaCheckCircle, FaAdjust, FaUser, FaArrowRight } from "react-icons/fa";
+import { FaChartBar, FaFilePdf, FaBuilding, FaStore, FaGlobeAfrica, FaExclamationCircle, FaCheckCircle, FaAdjust, FaUser, FaArrowRight } from "react-icons/fa";
 import DashboardShell from "../../../components/dashboard/DashboardShell";
 import { STAFF_NAV } from "../../../config/navigation";
 import { accountsApi } from "../../../api/accounts";
 import { propertiesApi } from "../../../api/properties";
 import { tenantsApi } from "../../../api/tenants";
 import { paymentsApi } from "../../../api/payments";
+import PageHero from "../../../components/dashboard/PageHero";
 import { useDocumentPreview } from "../../../components/documents/DocumentPreview";
 
 // Every printable financial document in one place. Each opens the preview
@@ -85,7 +86,8 @@ export default function Reports() {
   );
 
   return (
-    <DashboardShell navItems={STAFF_NAV} title="Financial Reports" subtitle="Every account and register as a print-ready A4 PDF">
+    <DashboardShell hideHeading navItems={STAFF_NAV} title="Financial Reports" subtitle="Every account and register as a print-ready A4 PDF">
+      <PageHero icon={FaChartBar} eyebrow="Print-ready PDFs" title="Financial reports" subtitle="Every account and register as an A4 PDF, for any period" />
       <div className="flex flex-wrap items-end gap-3 rounded-[18px] border border-[#EFE6D6] bg-white p-4">
         <span className="w-full text-sm font-semibold text-site-text sm:w-auto sm:self-center">Reporting period</span>
         {[

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { FaLock, FaHistory } from "react-icons/fa";
+import { FaLock, FaHistory, FaFileCsv } from "react-icons/fa";
+import PageHero, { heroButton } from "../../../components/dashboard/PageHero";
 import DashboardShell from "../../../components/dashboard/DashboardShell";
 import { Badge, EmptyState, formatNaira, formatDate } from "../../../components/dashboard/UiKit";
 import { STAFF_NAV } from "../../../config/navigation";
@@ -207,8 +208,24 @@ export default function History() {
   );
 
   return (
-    <DashboardShell navItems={STAFF_NAV} title="History log" subtitle="Who did what, and when">
-      <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
+    <DashboardShell navItems={STAFF_NAV} hideHeading title="History log" subtitle="Who did what, and when">
+      <PageHero
+        icon={FaHistory}
+        eyebrow="Read-only record"
+        title="History log"
+        subtitle="Who did what, and when"
+        stats={[
+          { label: "Entries", value: entries ? entries.length : "…" },
+          { label: "Today", value: entries ? entries.filter((e) => new Date(e.at).toDateString() === new Date().toDateString()).length : "…" },
+          { label: "People", value: entries ? people.length : "…" },
+        ]}
+        action={
+          <button onClick={() => exportCsv(preview, visible)} disabled={!visible.length} className={`${heroButton} w-full disabled:opacity-50 sm:w-auto`}>
+            <FaFileCsv size={13} aria-hidden="true" /> Export CSV
+          </button>
+        }
+      />
+      <div className="mb-4 flex flex-wrap items-center justify-end gap-3 empty:hidden">
         {isLandlord && people.length > 1 && (
           <label className="flex items-center gap-2 text-sm font-semibold text-site-text">
             Person
@@ -226,13 +243,6 @@ export default function History() {
             </select>
           </label>
         )}
-        <button
-          onClick={() => exportCsv(preview, visible)}
-          disabled={!visible.length}
-          className={`inline-flex min-h-[44px] items-center rounded-xl border-[1.5px] border-brand-700 bg-white px-5 font-bold text-brand-700 transition disabled:opacity-40 motion-safe:enabled:hover:-translate-y-0.5 ${ring}`}
-        >
-          Export CSV
-        </button>
       </div>
 
       <div className="flex items-start gap-3 rounded-[14px] bg-[#F6E7BC] px-4 py-3.5 text-sm leading-relaxed text-[#5A4100]">
@@ -244,13 +254,13 @@ export default function History() {
         </span>
       </div>
 
-      <div className="mt-[18px] flex flex-wrap gap-2" role="group" aria-label="Filter history">
+      <div className="-mx-1 mt-[18px] flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap" role="group" aria-label="Filter history">
         {filters.map((f) => (
           <button
             key={f.key}
             onClick={() => setFilter(f.key)}
             aria-pressed={filter === f.key}
-            className={`min-h-[44px] rounded-full px-[18px] text-sm font-semibold transition ${ring} ${
+            className={`min-h-[44px] shrink-0 whitespace-nowrap rounded-full px-[18px] text-sm font-semibold transition ${ring} ${
               filter === f.key ? "bg-brand-700 text-white" : "border-[1.5px] border-[#D9CFBD] bg-white text-site-text hover:border-brand-300"
             }`}
           >

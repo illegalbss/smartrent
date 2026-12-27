@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { FaUser, FaEnvelope, FaPhone, FaLock, FaCheckCircle, FaSearch, FaSyncAlt, FaSignOutAlt } from "react-icons/fa";
+import { FaUserCog, FaUser, FaEnvelope, FaPhone, FaLock, FaCheckCircle, FaSearch, FaSyncAlt, FaSignOutAlt } from "react-icons/fa";
 import DashboardShell from "../../components/dashboard/DashboardShell";
 import FormField from "../../components/FormField";
 import HelpBox from "../../components/dashboard/HelpBox";
 import { hasSupportContact } from "../../config/support";
 import Toggle from "../../components/Toggle";
 import { useAuth } from "../../context/AuthContext";
+import PageHero from "../../components/dashboard/PageHero";
 import { isUpdateAvailable, refreshApp } from "../../utils/appUpdate";
 
 function loadPrefs(userId) {
@@ -113,7 +114,8 @@ export default function Settings({ navItems }) {
   }
 
   return (
-    <DashboardShell navItems={navItems} title="Settings" subtitle="Manage your account and preferences">
+    <DashboardShell hideHeading navItems={navItems} title="Settings" subtitle="Manage your account and preferences">
+      <PageHero icon={FaUserCog} eyebrow="Your account" title="Settings" subtitle="Your profile, password and preferences" />
       <div className="mx-auto max-w-2xl space-y-6">
         <Card title="Profile Information">
           <Banner message={profileMsg} />

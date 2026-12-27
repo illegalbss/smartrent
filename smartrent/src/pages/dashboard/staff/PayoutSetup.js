@@ -7,6 +7,7 @@ import FormField from "../../../components/FormField";
 import ConfirmDialog from "../../../components/ConfirmDialog";
 import { STAFF_NAV } from "../../../config/navigation";
 import { payoutApi } from "../../../api/payout";
+import PageHero from "../../../components/dashboard/PageHero";
 import { supportApi } from "../../../api/support";
 
 const naira = (n) => `₦${Number(n || 0).toLocaleString("en-NG")}`;
@@ -302,7 +303,8 @@ export default function PayoutSetup() {
   const ready = status && status.addonActive && status.paystackUsable && status.onlinePaymentsLive;
 
   return (
-    <DashboardShell navItems={STAFF_NAV} title="Receiving Rent" subtitle="How your tenants pay you">
+    <DashboardShell hideHeading navItems={STAFF_NAV} title="Receiving Rent" subtitle="How your tenants pay you">
+      <PageHero icon={FaUniversity} eyebrow="Your money" title="Receiving rent" subtitle="How your tenants pay you, and where the money goes" />
       {error && <div className="mb-4 rounded-xl bg-[#FBE6E6] px-4 py-3 text-sm font-medium text-[#8A1C1C]">{error}</div>}
 
       {status && (
