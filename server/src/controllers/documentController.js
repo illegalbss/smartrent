@@ -72,7 +72,7 @@ async function listAll(req, res, next) {
         uploadedByRole: true,
         createdAt: true,
         tenant: {
-          select: { id: true, name: true, room: { select: { roomNumber: true, property: { select: { name: true } } } } },
+          select: { id: true, name: true, room: { select: { roomNumber: true, unitType: true, property: { select: { name: true } } } } },
         },
       },
     });

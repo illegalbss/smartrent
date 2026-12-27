@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { FaLock, FaUpload, FaFileAlt } from "react-icons/fa";
+import { FaLock, FaUpload, FaFileAlt, FaFolderOpen } from "react-icons/fa";
+import PageHero from "../../../components/dashboard/PageHero";
 import DashboardShell from "../../../components/dashboard/DashboardShell";
 import { EmptyState, formatDate } from "../../../components/dashboard/UiKit";
 import { STAFF_NAV } from "../../../config/navigation";
 import { documentsApi } from "../../../api/documents";
 import { tenantsApi } from "../../../api/tenants";
+import { unitName } from "../../../utils/unitName";
 
 const ring = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500";
 
@@ -182,7 +184,17 @@ export default function Documents() {
   const visible = (docs || []).filter((d) => !active.types || active.types.includes(d.type));
 
   return (
-    <DashboardShell navItems={STAFF_NAV} title="Documents" subtitle="Private storage">
+    <DashboardShell navItems={STAFF_NAV} hideHeading title="Documents" subtitle="Private storage">
+      <PageHero
+        icon={FaFolderOpen}
+        eyebrow="Private storage"
+        title="Documents"
+        subtitle="Tenants' IDs, forms, agreements and other files"
+        stats={[
+          { label: "Files", value: docs ? docs.length : "…" },
+          { label: "Tenants with files", value: docs ? new Set(docs.map((d) => d.tenant.id)).size : "…" },
+        ]}
+      />
       <div className="flex items-start gap-3 rounded-[14px] bg-[#F6E7BC] px-4 py-3.5 text-sm leading-relaxed text-[#5A4100]">
         <FaLock size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
         <span>
@@ -216,13 +228,13 @@ export default function Documents() {
             <p className="pb-3 text-sm text-site-muted">Loading documents…</p>
           ) : visible.length === 0 ? (
             <div className="pb-3">
-              <EmptyState icon={FaFileAlt} title={docs.length === 0 ? "No documents yet" : "No documents of this type"} body={docs.length === 0 ? "Upload a tenant's ID or forms using the panel on the left." : undefined} />
+              <EmptyState icon={FaFileAlt} title={docs.length === 0 ? "No documents yet" : "No documents of this type"} body={docs.length === 0 ? "Upload a tenant's ID or forms using the upload box." : undefined} />
             </div>
           ) : (
             <ul className="m-0 list-none p-0">
               {visible.map((d) => {
                 const kind = fileKind(d);
-                const room = d.tenant.room ? `${d.tenant.room.property.name} ${d.tenant.room.roomNumber}` : null;
+                const room = d.tenant.room ? `${d.tenant.room.property.name} · ${unitName(d.tenant.room.roomNumber, d.tenant.room.unitType === "COMMERCIAL")}` : null;
                 return (
                   <li key={d.id} className="flex items-center gap-3.5 border-t border-[#F3ECDF] py-3.5">
                     <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] text-xs font-bold ${kind.cls}`} aria-hidden="true">

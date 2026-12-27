@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { FaPlus, FaUserTie, FaTrash } from "react-icons/fa";
+import { FaPlus, FaUserTie, FaTrash, FaEnvelope, FaPhoneAlt } from "react-icons/fa";
+import PageHero, { heroButton } from "../../../components/dashboard/PageHero";
 import DashboardShell from "../../../components/dashboard/DashboardShell";
-import { Card, EmptyState } from "../../../components/dashboard/UiKit";
+import { EmptyState } from "../../../components/dashboard/UiKit";
 import Modal from "../../../components/Modal";
 import ConfirmDialog from "../../../components/ConfirmDialog";
 import FormField from "../../../components/FormField";
@@ -110,15 +111,23 @@ export default function Secretaries() {
   }
 
   return (
-    <DashboardShell navItems={STAFF_NAV} title="Secretaries" subtitle="Invite and manage secretary/accountant accounts">
-      <div className="mb-5 flex justify-end">
-        <button
-          onClick={() => setShowModal(true)}
-          className="inline-flex items-center gap-2 rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-brand-600"
-        >
-          <FaPlus size={12} /> Invite Secretary
-        </button>
-      </div>
+    <DashboardShell navItems={STAFF_NAV} hideHeading title="Secretaries" subtitle="Invite and manage secretary/accountant accounts">
+      <PageHero
+        icon={FaUserTie}
+        eyebrow="Your team"
+        title="Secretaries"
+        subtitle="People who help you register tenants and record payments"
+        stats={[
+          { label: "Team members", value: (secretaries || []).length },
+          { label: "Active", value: (secretaries || []).filter((s) => s.inviteAcceptedAt).length },
+          { label: "Invite pending", value: (secretaries || []).filter((s) => !s.inviteAcceptedAt).length },
+        ]}
+        action={
+          <button onClick={() => setShowModal(true)} className={`${heroButton} w-full sm:w-auto`}>
+            <FaPlus size={12} aria-hidden="true" /> Invite secretary
+          </button>
+        }
+      />
 
       {error && <div className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-600">{error}</div>}
 
@@ -128,26 +137,27 @@ export default function Secretaries() {
 
       {secretaries && secretaries.length > 0 && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {secretaries.map((s) => (
-            <Card key={s.id}>
-              <div className="flex items-start justify-between">
-                <div>
-                  <div className="text-sm font-bold text-ink-900">{s.name}</div>
-                  <div className="text-xs text-ink-500">{s.email}</div>
-                  {s.phone && <div className="text-xs text-ink-500">{s.phone}</div>}
+          {secretaries.map((s, i) => (
+            <div key={s.id} className="anim-rise rounded-[18px] border border-[#EFE6D6] bg-white p-4 sm:p-5" style={{ "--d": `${Math.min(i, 8) * 40}ms` }}>
+              <div className="flex items-start gap-3">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#F6E7BC] font-display text-lg font-bold text-brand-700">
+                  {(s.name || "?").split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase()}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-display text-lg font-bold text-site-text">{s.name}</div>
+                  <span className={`mt-0.5 inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold ${s.inviteAcceptedAt ? "bg-[#E3F2E7] text-[#1F6B3A]" : "bg-[#FFF1CC] text-[#6B4E00]"}`}>
+                    {s.inviteAcceptedAt ? "Active" : "Invite pending"}
+                  </span>
                 </div>
-                <button onClick={() => setDeleteTarget(s)} className="text-ink-400 hover:text-red-600">
+                <button onClick={() => setDeleteTarget(s)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-400 hover:bg-red-50 hover:text-red-600" title="Remove" aria-label={`Remove ${s.name}`}>
                   <FaTrash size={13} />
                 </button>
               </div>
-              <div className="mt-3 text-xs font-semibold">
-                {s.inviteAcceptedAt ? (
-                  <span className="text-green-600">Active</span>
-                ) : (
-                  <span className="text-amber-600">Invite Pending</span>
-                )}
+              <div className="mt-3 space-y-1 border-t border-[#F3ECDF] pt-3 text-[13px] text-ink-600">
+                <div className="flex items-center gap-2 break-all"><FaEnvelope size={11} className="shrink-0 text-brand-700" aria-hidden="true" /> {s.email}</div>
+                {s.phone && <div className="flex items-center gap-2"><FaPhoneAlt size={11} className="shrink-0 text-brand-700" aria-hidden="true" /> {s.phone}</div>}
               </div>
-            </Card>
+            </div>
           ))}
         </div>
       )}

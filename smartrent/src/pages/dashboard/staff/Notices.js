@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { FaPlus, FaBullhorn, FaTrash } from "react-icons/fa";
+import { FaPlus, FaBullhorn, FaTrash, FaInfoCircle, FaExclamationTriangle, FaSignOutAlt, FaUsers, FaBuilding, FaUser } from "react-icons/fa";
 import DashboardShell from "../../../components/dashboard/DashboardShell";
-import { Card, Badge, EmptyState, formatDate } from "../../../components/dashboard/UiKit";
+import { EmptyState, formatDate } from "../../../components/dashboard/UiKit";
+import PageHero, { heroButton } from "../../../components/dashboard/PageHero";
 import Modal from "../../../components/Modal";
 import ConfirmDialog from "../../../components/ConfirmDialog";
 import FormField from "../../../components/FormField";
@@ -11,8 +12,11 @@ import { propertiesApi } from "../../../api/properties";
 import { tenantsApi } from "../../../api/tenants";
 import useAutoRefresh from "../../../hooks/useAutoRefresh";
 
-const SEVERITY_TONE = { INFO: "brand", WARNING: "amber", VACATE_NOTICE: "red" };
-const SEVERITY_LABEL = { INFO: "Info", WARNING: "Warning", VACATE_NOTICE: "Notice to Vacate" };
+const KIND = {
+  INFO: { label: "Notice", icon: FaInfoCircle, bar: "bg-gold-500", chip: "bg-[#F6E7BC] text-brand-700" },
+  WARNING: { label: "Reminder", icon: FaExclamationTriangle, bar: "bg-[#D97706]", chip: "bg-[#FFF1CC] text-[#6B4E00]" },
+  VACATE_NOTICE: { label: "Notice to vacate", icon: FaSignOutAlt, bar: "bg-[#8A1C1C]", chip: "bg-[#FBE6E6] text-[#8A1C1C]" },
+};
 
 function NoticeForm({ onSubmit, onCancel, submitting, error }) {
   const [form, setForm] = useState({ title: "", message: "", target: "ALL", propertyId: "", tenantId: "", severity: "INFO" });
@@ -111,7 +115,7 @@ function NoticeForm({ onSubmit, onCancel, submitting, error }) {
                 form.severity === s ? "border-brand-500 bg-brand-50 text-brand-700" : "border-ink-200 text-ink-500 hover:border-brand-300"
               }`}
             >
-              {SEVERITY_LABEL[s]}
+              {KIND[s].label}
             </button>
           ))}
         </div>
@@ -184,45 +188,59 @@ export default function Notices() {
   }
 
   return (
-    <DashboardShell navItems={STAFF_NAV} title="Notices" subtitle="Announcements — to everyone, one property, or one tenant">
-      <div className="mb-5 flex justify-end">
-        <button
-          onClick={() => setShowModal(true)}
-          className="inline-flex items-center gap-2 rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-bold text-white shadow-card transition hover:bg-brand-600"
-        >
-          <FaPlus size={12} /> Post Notice
-        </button>
-      </div>
+    <DashboardShell navItems={STAFF_NAV} hideHeading title="Notices" subtitle="Announcements to tenants">
+      <PageHero
+        icon={FaBullhorn}
+        eyebrow="To your tenants"
+        title="Notices"
+        subtitle="Announcements to everyone, one property, or one tenant"
+        stats={[
+          { label: "Posted", value: (notices || []).length },
+          { label: "To everyone", value: (notices || []).filter((n) => !n.tenant && !n.property).length },
+          { label: "Reminders", value: (notices || []).filter((n) => n.severity !== "INFO").length },
+        ]}
+        action={
+          <button onClick={() => setShowModal(true)} className={`${heroButton} w-full sm:w-auto`}>
+            <FaPlus size={12} aria-hidden="true" /> Post a notice
+          </button>
+        }
+      />
 
       {error && <div className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-600">{error}</div>}
+      {!notices && !error && <p className="text-sm text-site-muted">Loading notices…</p>}
 
       {notices && notices.length === 0 && (
         <EmptyState icon={FaBullhorn} title="No notices posted yet" body="Post an announcement to everyone, one property, or one tenant." />
       )}
 
       {notices && notices.length > 0 && (
-        <div className="space-y-4">
-          {notices.map((n) => (
-            <Card key={n.id}>
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="text-sm font-bold text-ink-900">{n.title}</div>
-                  <div className="text-xs text-ink-400">{formatDate(n.createdAt)}</div>
+        <ul className="m-0 list-none space-y-3 p-0">
+          {notices.map((n, i) => {
+            const k = KIND[n.severity] || KIND.INFO;
+            const To = n.tenant ? FaUser : n.property ? FaBuilding : FaUsers;
+            return (
+              <li key={n.id} className="anim-rise relative overflow-hidden rounded-[18px] border border-[#EFE6D6] bg-white p-4 pl-5 sm:p-5 sm:pl-6" style={{ "--d": `${Math.min(i, 8) * 40}ms` }}>
+                <span className={`absolute inset-y-0 left-0 w-1.5 ${k.bar}`} aria-hidden="true" />
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${k.chip}`}>
+                    <k.icon size={10} aria-hidden="true" /> {k.label}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EEEAE3] px-2.5 py-0.5 text-[11px] font-bold text-[#4A443D]">
+                    <To size={9} aria-hidden="true" /> {n.tenant ? n.tenant.name : n.property ? n.property.name : "Everyone"}
+                  </span>
+                  <span className="ml-auto text-xs text-site-muted">{formatDate(n.createdAt)}</span>
                 </div>
-                <button onClick={() => setDeleteTarget(n)} className="text-ink-400 hover:text-red-600" title="Delete notice">
-                  <FaTrash size={13} />
-                </button>
-              </div>
-              <p className="mt-3 text-sm text-ink-700">{n.message}</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Badge tone={SEVERITY_TONE[n.severity]}>{SEVERITY_LABEL[n.severity]}</Badge>
-                <Badge tone="ink">
-                  {n.tenant ? `To: ${n.tenant.name}` : n.property ? `Property: ${n.property.name}` : "All Properties"}
-                </Badge>
-              </div>
-            </Card>
-          ))}
-        </div>
+                <div className="mt-2 flex items-start justify-between gap-3">
+                  <h3 className="m-0 font-display text-lg font-bold text-site-text">{n.title}</h3>
+                  <button onClick={() => setDeleteTarget(n)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-400 hover:bg-red-50 hover:text-red-600" title="Delete notice" aria-label={`Delete notice ${n.title}`}>
+                    <FaTrash size={12} />
+                  </button>
+                </div>
+                <p className="m-0 mt-1 whitespace-pre-line text-sm leading-relaxed text-ink-700">{n.message}</p>
+              </li>
+            );
+          })}
+        </ul>
       )}
 
       <Modal open={showModal} title="Post a Notice" onClose={() => setShowModal(false)} maxWidth="max-w-xl">

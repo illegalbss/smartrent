@@ -54,7 +54,7 @@ async function listForStaff(req, res, next) {
             id: true,
             name: true,
             phone: true,
-            room: { select: { roomNumber: true, property: { select: { name: true } } } },
+            room: { select: { roomNumber: true, unitType: true, property: { select: { name: true } } } },
           },
         },
       },
