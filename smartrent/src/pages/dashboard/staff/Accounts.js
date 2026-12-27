@@ -22,6 +22,7 @@ import { STAFF_NAV } from "../../../config/navigation";
 import { accountsApi } from "../../../api/accounts";
 import { propertiesApi } from "../../../api/properties";
 import { useDocumentPreview } from "../../../components/documents/DocumentPreview";
+import PageHero, { heroButton } from "../../../components/dashboard/PageHero";
 import StatementCard from "../../../components/dashboard/StatementCard";
 import Modal from "../../../components/Modal";
 
@@ -139,38 +140,40 @@ export default function Accounts({ mode = "general" }) {
     }`;
 
   return (
-    <DashboardShell
-      navItems={STAFF_NAV}
-      title={title}
-      subtitle={subtitle}
-      actions={
-        mode === "stores" ? (
-          properties.length === 1 ? (
-            <Link
-              to={`/dashboard/staff/properties/${properties[0].id}?add=store`}
-              className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-brand-700 px-4 text-sm font-bold text-white hover:bg-brand-800 ${ring}`}
-            >
-              <FaPlus size={12} aria-hidden="true" /> Add store
-            </Link>
-          ) : properties.length === 0 ? (
-            <Link
-              to="/dashboard/staff/properties?add=1"
-              className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-brand-700 px-4 text-sm font-bold text-white hover:bg-brand-800 ${ring}`}
-            >
-              <FaPlus size={12} aria-hidden="true" /> Add store
-            </Link>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setPickStoreProperty(true)}
-              className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-brand-700 px-4 text-sm font-bold text-white hover:bg-brand-800 ${ring}`}
-            >
-              <FaPlus size={12} aria-hidden="true" /> Add store
-            </button>
-          )
-        ) : null
-      }
-    >
+    <DashboardShell navItems={STAFF_NAV} hideHeading title={title} subtitle={subtitle}>
+      <PageHero
+        icon={mode === "stores" ? FaStore : mode === "general" ? FaMoneyBillWave : FaBuilding}
+        eyebrow={mode === "stores" ? "Shops & stores" : mode === "general" ? "Everything together" : "One property"}
+        title={title}
+        subtitle={subtitle}
+        action={
+      mode === "stores" ? (
+        properties.length === 1 ? (
+          <Link
+            to={`/dashboard/staff/properties/${properties[0].id}?add=store`}
+            className={`${heroButton} w-full sm:w-auto`}
+          >
+            <FaPlus size={12} aria-hidden="true" /> Add store
+          </Link>
+        ) : properties.length === 0 ? (
+          <Link
+            to="/dashboard/staff/properties?add=1"
+            className={`${heroButton} w-full sm:w-auto`}
+          >
+            <FaPlus size={12} aria-hidden="true" /> Add store
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setPickStoreProperty(true)}
+            className={`${heroButton} w-full sm:w-auto`}
+          >
+            <FaPlus size={12} aria-hidden="true" /> Add store
+          </button>
+        )
+      ) : null
+        }
+      />
       {/* Controls: property (property mode), period, documents */}
       <div className={`${panel} flex flex-wrap items-end gap-3 p-4`}>
         {mode === "property" && (
