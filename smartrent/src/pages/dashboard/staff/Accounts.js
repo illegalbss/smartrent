@@ -12,13 +12,17 @@ import {
   FaPlus,
   FaCalendarAlt,
   FaUserPlus,
+  FaFileInvoice,
+  FaHistory,
+  FaUsers,
 } from "react-icons/fa";
 import DashboardShell from "../../../components/dashboard/DashboardShell";
-import { EmptyState, formatNaira, formatNairaCompact, formatDate } from "../../../components/dashboard/UiKit";
+import { EmptyState, formatNaira, formatDate } from "../../../components/dashboard/UiKit";
 import { STAFF_NAV } from "../../../config/navigation";
 import { accountsApi } from "../../../api/accounts";
 import { propertiesApi } from "../../../api/properties";
 import { useDocumentPreview } from "../../../components/documents/DocumentPreview";
+import StatementCard from "../../../components/dashboard/StatementCard";
 
 // One screen, three views of the same accounts:
 //   mode="general"  — all properties and stores together
@@ -58,23 +62,6 @@ function Chip({ status }) {
   return <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${s.cls}`}>{s.label}</span>;
 }
 
-function Kpi({ icon: Icon, label, value, exact, sub, tone = "plain" }) {
-  const tones = {
-    plain: "border-[#EFE6D6] bg-white text-site-text",
-    dark: "border-brand-700 bg-brand-700 text-white",
-    green: "border-[#EFE6D6] bg-white text-[#1F6B3A]",
-    red: "border-[#F2C9C9] bg-[#FDF1F1] text-[#8A1C1C]",
-  };
-  return (
-    <div className={`group min-w-0 rounded-[16px] border p-4 ${tones[tone]}`} title={exact}>
-      <div className="flex items-center gap-2 text-[13px] font-medium opacity-80">
-        {Icon && <Icon size={14} aria-hidden="true" />} {label}
-      </div>
-      <div className="mt-1 break-words font-display text-[clamp(20px,1.9vw,26px)] font-bold leading-tight tabular-nums">{value}</div>
-      {sub && <div className="mt-0.5 text-xs opacity-80">{sub}</div>}
-    </div>
-  );
-}
 
 export default function Accounts({ mode = "general" }) {
   const navigate = useNavigate();
@@ -225,24 +212,50 @@ export default function Accounts({ mode = "general" }) {
 
       {data && (
         <>
-          {/* Headline figures */}
-          <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,150px),1fr))] gap-3">
-            {mode === "general" && <Kpi icon={FaBuilding} label="Properties" value={t.properties} sub={`${t.residentialUnits} residential · ${t.stores} stores`} tone="dark" />}
-            {mode === "stores" && <Kpi icon={FaStore} label="Total stores" value={t.stores} sub={`in ${t.properties} propert${t.properties === 1 ? "y" : "ies"}`} tone="dark" />}
-            {mode === "property" && <Kpi icon={FaBuilding} label="Units" value={t.totalUnits} sub={`${t.residentialUnits} residential · ${t.stores} stores`} tone="dark" />}
-            <Kpi icon={FaDoorOpen} label="Occupied / vacant" value={`${t.occupied} / ${t.vacant}`} sub={`${t.occupancyRate}% occupied`} />
-            <Kpi icon={FaMoneyBillWave} label="Expected rent" value={formatNairaCompact(t.expectedAnnual)} exact={formatNaira(t.expectedAnnual)} sub="per year, occupied units" />
-            <Kpi icon={FaCheckCircle} label="Collected" value={formatNairaCompact(t.received)} exact={formatNaira(t.received)} sub={`${t.collectionRate}% of amount due`} tone="green" />
-            <Kpi icon={FaExclamationCircle} label="Outstanding" value={formatNairaCompact(t.outstanding)} exact={formatNaira(t.outstanding)} sub={t.previousOutstanding ? `incl. ${formatNairaCompact(t.previousOutstanding)} brought forward` : "owed now"} tone="red" />
-          </div>
-          <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,150px),1fr))] gap-3">
-            <Kpi label="Fully paid" value={t.fullyPaid} tone="green" />
-            <Kpi label="Part-paid" value={t.partial} />
-            <Kpi label="Owing" value={t.owing} tone="red" />
-            <Kpi label="Brought forward" value={formatNairaCompact(t.previousOutstanding)} exact={formatNaira(t.previousOutstanding)} sub="owed before the period" />
-            <Kpi label="Rent charged" value={formatNairaCompact(t.charged)} exact={formatNaira(t.charged)} sub="in the period" />
-            {mode === "stores" && <Kpi label="Leases ending soon" value={t.leasesExpiringSoon} sub="within 60 days" />}
-          </div>
+          {/* Headline figures, as one statement card */}
+          <StatementCard
+            className="mt-4"
+            eyebrow={title}
+            title={periodText}
+            progress={t.collectionRate}
+            badge={
+              <>
+                <div className="font-display text-2xl font-bold leading-none text-gold-300">{t.collectionRate}%</div>
+                <div className="text-[11px] text-[#F3D9A0]">collected</div>
+              </>
+            }
+            cols={4}
+            figures={[
+              mode === "stores"
+                ? { icon: FaStore, label: "Stores", value: t.stores, sub: `in ${t.properties} propert${t.properties === 1 ? "y" : "ies"}` }
+                : mode === "property"
+                  ? { icon: FaBuilding, label: "Units", value: t.totalUnits, sub: `${t.residentialUnits} residential · ${t.stores} stores` }
+                  : { icon: FaBuilding, label: "Properties", value: t.properties, sub: `${t.residentialUnits} residential · ${t.stores} stores` },
+              { icon: FaDoorOpen, label: "Occupied / vacant", value: `${t.occupied} / ${t.vacant}`, sub: `${t.occupancyRate}% occupied` },
+              { icon: FaMoneyBillWave, label: "Expected rent", value: formatNaira(t.expectedAnnual), sub: "per year, occupied units" },
+              { icon: FaFileInvoice, label: "Rent charged", value: formatNaira(t.charged), sub: "in this period" },
+              { icon: FaCheckCircle, label: "Collected", value: formatNaira(t.received), sub: `${t.collectionRate}% of amount due`, tone: "text-[#1F6B3A]" },
+              {
+                icon: FaExclamationCircle,
+                label: "Outstanding",
+                value: formatNaira(t.outstanding),
+                sub: t.previousOutstanding ? "incl. brought forward" : "owed now",
+                tone: Number(t.outstanding) > 0 ? "text-[#8A1C1C]" : "text-[#1F6B3A]",
+              },
+              { icon: FaHistory, label: "Brought forward", value: formatNaira(t.previousOutstanding), sub: "owed before the period" },
+              mode === "stores"
+                ? { icon: FaCalendarAlt, label: "Leases ending", value: t.leasesExpiringSoon, sub: "within 60 days" }
+                : { icon: FaUsers, label: "Tenants", value: t.fullyPaid + t.partial + t.owing, sub: "on record in this period" },
+            ]}
+            footer={
+              <div className="flex flex-wrap gap-2 text-xs font-bold">
+                <span className="rounded-full bg-[#E3F2E7] px-3 py-1 text-[#1F6B3A]">{t.fullyPaid} fully paid</span>
+                <span className="rounded-full bg-[#FFF1CC] px-3 py-1 text-[#6B4E00]">{t.partial} part-paid</span>
+                <span className="rounded-full bg-[#FBE6E6] px-3 py-1 text-[#8A1C1C]">{t.owing} owing</span>
+                <span className="rounded-full bg-[#EEEAE3] px-3 py-1 text-[#4A443D]">{t.vacant} vacant</span>
+              </div>
+            }
+          />
 
           {/* Documents */}
           <div className={`${panel} mt-4 flex flex-wrap items-center gap-2 p-4`}>

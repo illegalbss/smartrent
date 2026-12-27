@@ -10,6 +10,7 @@ import AuthImage from "../../../components/AuthImage";
 import { STAFF_NAV } from "../../../config/navigation";
 import { propertiesApi } from "../../../api/properties";
 import useAutoRefresh from "../../../hooks/useAutoRefresh";
+import PageHero, { heroButton } from "../../../components/dashboard/PageHero";
 
 function PropertyThumb({ property }) {
   const icon = (
@@ -247,17 +248,30 @@ export default function Properties() {
   return (
     <DashboardShell
       navItems={STAFF_NAV}
+      hideHeading
       title="Properties"
       subtitle={properties ? `${properties.length} propert${properties.length === 1 ? "y" : "ies"} · ${totalUnits} units` : "Your buildings and units"}
     >
-      <div className="mb-5 flex justify-end">
-        <button
-          onClick={() => setModal({ mode: "add" })}
-          className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-gold-500 px-5 font-bold text-site-text transition motion-safe:hover:-translate-y-0.5 ${ring}`}
-        >
-          <FaPlus size={12} aria-hidden="true" /> Add property
-        </button>
-      </div>
+      <PageHero
+        icon={FaBuilding}
+        eyebrow="Your buildings"
+        title="Properties"
+        subtitle="Every building and its rooms or shops"
+        stats={
+          properties
+            ? [
+                { label: "Properties", value: properties.length },
+                { label: "Units let", value: `${properties.reduce((n, p) => n + p.occupiedRooms, 0)} / ${totalUnits}` },
+                { label: "Vacant", value: totalUnits - properties.reduce((n, p) => n + p.occupiedRooms, 0) },
+              ]
+            : []
+        }
+        action={
+          <button onClick={() => setModal({ mode: "add" })} className={`${heroButton} w-full sm:w-auto`}>
+            <FaPlus size={12} aria-hidden="true" /> Add property
+          </button>
+        }
+      />
 
       {error && <div className="mb-4 rounded-xl bg-[#FBE6E6] px-4 py-3 text-sm font-medium text-[#8A1C1C]">{error}</div>}
 

@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { FaChevronLeft, FaChevronRight, FaMoneyBillWave } from "react-icons/fa";
 import DashboardShell from "../../../components/dashboard/DashboardShell";
-import { Badge, EmptyState, formatDate, formatNaira } from "../../../components/dashboard/UiKit";
+import { Badge, EmptyState, formatDate, formatNaira, formatNairaCompact } from "../../../components/dashboard/UiKit";
 import { STAFF_NAV } from "../../../config/navigation";
 import { paymentsApi } from "../../../api/payments";
 import { useDocumentPreview } from "../../../components/documents/DocumentPreview";
 import useAutoRefresh from "../../../hooks/useAutoRefresh";
+import PageHero, { heroButton } from "../../../components/dashboard/PageHero";
 
 const ring = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500";
 
@@ -113,7 +114,27 @@ export default function PaymentLedger() {
   const owingCount = ledger?.payments.filter((p) => p.status !== "PAID").length || 0;
 
   return (
-    <DashboardShell navItems={STAFF_NAV} title="Payments" subtitle={monthLabel(month)}>
+    <DashboardShell navItems={STAFF_NAV} hideHeading title="Payments" subtitle={monthLabel(month)}>
+      <PageHero
+        icon={FaMoneyBillWave}
+        eyebrow={monthLabel(month)}
+        title="Payments"
+        subtitle="Every rent payment recorded this month"
+        stats={
+          ledger
+            ? [
+                { label: "Recorded", value: formatNairaCompact(ledger.totalCollected) },
+                { label: "Payments", value: ledger.count },
+                { label: "Not fully paid", value: owingCount },
+              ]
+            : []
+        }
+        action={
+          <Link to="/dashboard/staff/tenants" className={`${heroButton} w-full sm:w-auto`}>
+            Record payment
+          </Link>
+        }
+      />
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 rounded-xl border border-site-border bg-white p-1">
           <button onClick={() => setMonth((m) => shiftMonth(m, -1))} className={`flex h-10 w-10 items-center justify-center rounded-lg text-brand-700 hover:bg-site-cream ${ring}`} aria-label="Previous month">
@@ -140,12 +161,6 @@ export default function PaymentLedger() {
           >
             Export CSV
           </button>
-          <Link
-            to="/dashboard/staff/tenants"
-            className={`inline-flex min-h-[44px] items-center rounded-xl bg-gold-500 px-5 font-bold text-site-text transition motion-safe:hover:-translate-y-0.5 ${ring}`}
-          >
-            Record payment
-          </Link>
         </div>
       </div>
 
@@ -155,17 +170,6 @@ export default function PaymentLedger() {
       {ledger && (
         <>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4">
-            <div className="rounded-[18px] bg-brand-700 p-5 text-white">
-              <div className="text-[13px] text-[#F3D9A0]">Recorded in {monthLabel(month)}</div>
-              <div className="mt-1 truncate font-display text-[28px] font-bold" title={formatNaira(ledger.totalCollected)}>
-                {formatNaira(ledger.totalCollected)}
-              </div>
-            </div>
-            <div className="rounded-[18px] border border-[#EFE6D6] bg-white p-5">
-              <div className="text-[13px] text-site-muted">Payments recorded</div>
-              <div className="mt-1 font-display text-[28px] font-bold">{ledger.count}</div>
-              <div className="mt-1 text-[13px] text-site-muted">{owingCount} part-paid or owing</div>
-            </div>
             <MethodSplit payments={ledger.payments} />
           </div>
 

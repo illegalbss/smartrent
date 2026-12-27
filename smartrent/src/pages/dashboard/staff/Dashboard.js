@@ -38,6 +38,8 @@ import { useAuth } from "../../../context/AuthContext";
 import { api } from "../../../api/client";
 import { CountUp } from "../../../hooks/useCountUp";
 import useAutoRefresh from "../../../hooks/useAutoRefresh";
+import PageHero, { heroButton } from "../../../components/dashboard/PageHero";
+import StatementCard from "../../../components/dashboard/StatementCard";
 
 const OWNERSHIP_FILTERS = [
   { value: "ALL", label: "Both" },
@@ -69,54 +71,6 @@ function timeAgo(dateStr) {
 // --- Headline cards ---------------------------------------------------------
 // `count` + `format` make the figure count up; `display` overrides what is
 // shown (e.g. two counters), while `value` stays the plain text for screen readers.
-function KpiCard({ to, icon: Icon, label, value, count, format, display, detail, tone = "plain", delay = 0 }) {
-  const shown = display ?? (count !== undefined ? <CountUp value={count} format={format} delay={delay} /> : value);
-  const spoken = value ?? (count !== undefined && format ? format(count) : count);
-  const tones = {
-    plain: { card: "border-[#EFE6D6] bg-white", icon: "bg-[#F6E7BC] text-brand-700", value: "text-site-text", chev: "text-brand-700", bar: "bg-gold-500" },
-    green: { card: "border-[#EFE6D6] bg-white", icon: "bg-[#E3F2E7] text-[#1F6B3A]", value: "text-site-text", chev: "text-[#1F6B3A]", bar: "bg-[#1F6B3A]" },
-    red: { card: "border-[#F2C9C9] bg-[#FDF1F1]", icon: "bg-[#FBE6E6] text-[#8A1C1C]", value: "text-[#8A1C1C]", chev: "text-[#8A1C1C]", bar: "bg-[#8A1C1C]" },
-  }[tone];
-  return (
-    // The entrance animation sits on a wrapper so it never fights the card's hover lift.
-    <div className="anim-rise flex min-w-0" style={{ "--d": `${delay}ms` }}>
-    <Link
-      to={to}
-      aria-label={`${label}: ${detail || spoken}`}
-      style={{ "--d": `${delay}ms` }}
-      className={`anim-sheen group relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-[18px] border p-4 transition-[transform,box-shadow] duration-300 hover:shadow-[0_14px_30px_rgba(60,10,10,0.14)] motion-safe:hover:-translate-y-1 ${tones.card} ${ring}`}
-    >
-      <div className="flex items-start justify-between gap-2">
-        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-transform duration-300 motion-safe:group-hover:scale-110 ${tones.icon}`}>
-          <Icon size={20} aria-hidden="true" />
-        </span>
-        <FaChevronRight
-          size={12}
-          className={`mt-1 shrink-0 opacity-50 transition-[transform,opacity] duration-300 group-hover:opacity-100 motion-safe:group-hover:translate-x-1 ${tones.chev}`}
-          aria-hidden="true"
-        />
-      </div>
-      <div className="mt-3 text-[13px] font-medium leading-snug text-site-muted">{label}</div>
-      <div className={`mt-0.5 break-words font-display text-[clamp(22px,2.1vw,28px)] font-bold leading-tight tabular-nums ${tones.value}`}>{shown}</div>
-      {detail && (
-        // The exact figure slides up on hover/keyboard focus; on touch
-        // screens (no hover) it is always shown.
-        <div
-          className={`grid grid-rows-[0fr] opacity-0 transition-[grid-template-rows,opacity] duration-300 group-hover:grid-rows-[1fr] group-hover:opacity-100 group-focus-visible:grid-rows-[1fr] group-focus-visible:opacity-100 [@media(hover:none)]:grid-rows-[1fr] [@media(hover:none)]:opacity-100`}
-        >
-          <div className="overflow-hidden">
-            <div className="pt-1.5 text-[13px] font-semibold leading-snug text-site-text [overflow-wrap:anywhere]">{detail}</div>
-          </div>
-        </div>
-      )}
-      <span
-        className={`absolute inset-x-0 bottom-0 h-1 origin-left scale-x-0 transition-transform duration-300 group-hover:scale-x-100 ${tones.bar}`}
-        aria-hidden="true"
-      />
-    </Link>
-    </div>
-  );
-}
 
 // --- Rent Collection Overview (Jan–Dec this year) ---------------------------
 function RentCollectionChart({ series, total }) {
@@ -303,7 +257,7 @@ function PropertiesOverview({ properties }) {
                 </tr>
               ))}
             </tbody>
-            <tfoot>
+            <tfoot className="hidden sm:table-footer-group">
               <tr className="bg-site-cream font-bold">
                 <td className="px-5 py-3 sm:px-6">Total</td>
                 <td className="px-2 py-3 text-center">{total.units}</td>
@@ -632,24 +586,23 @@ export default function StaffDashboard() {
 
   const actions = (
     <>
-      <Link
-        to="/dashboard/staff/properties?add=1"
-        className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-brand-700 px-5 font-bold text-white transition hover:bg-brand-800 motion-safe:hover:-translate-y-0.5 ${ring}`}
-      >
-        <FaPlus size={12} aria-hidden="true" /> Add Property
+      <Link to="/dashboard/staff/properties?add=1" className={`${heroButton} flex-1 whitespace-nowrap !px-3 sm:flex-none sm:!px-5`}>
+        <FaPlus size={12} aria-hidden="true" /> Add property
       </Link>
       <Link
         to="/dashboard/staff/tenants"
-        className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border-[1.5px] border-brand-700 bg-white px-5 font-bold text-brand-700 transition hover:bg-site-cream motion-safe:hover:-translate-y-0.5 ${ring}`}
+        className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl border-[1.5px] border-white/40 bg-white/10 px-3 text-sm sm:px-5 font-bold text-white transition hover:bg-white/20 motion-safe:hover:-translate-y-0.5 sm:flex-none ${ring}`}
       >
-        <FaCreditCard size={13} aria-hidden="true" /> Record Payment
+        <FaCreditCard size={13} aria-hidden="true" /> Record payment
       </Link>
     </>
   );
+  const outstandingAll = (properties || []).reduce((s, p) => s + Number(p.outstanding || 0), 0);
 
   return (
     <DashboardShell
       navItems={STAFF_NAV}
+      hideHeading
       title={`${greetingNow()}, ${user.fullName?.split(" ")[0]}`}
       subtitle={
         <>
@@ -661,6 +614,13 @@ export default function StaffDashboard() {
       }
       actions={user.role === "secretary" ? null : actions}
     >
+      <PageHero
+        icon={FaHome}
+        eyebrow={today}
+        title={`${greetingNow()}, ${user.fullName?.split(" ")[0]}`}
+        subtitle="Here's what's happening with your properties today."
+        action={user.role === "secretary" ? null : <div className="flex flex-wrap gap-2">{actions}</div>}
+      />
       {error && <div className="mb-4 rounded-xl bg-[#FBE6E6] px-4 py-3 text-sm font-medium text-[#8A1C1C]">{error}</div>}
 
       {/* Only landlords who subscribed to Online Payments see these, and only once RentaFlow has switched payments on. */}
@@ -689,43 +649,26 @@ export default function StaffDashboard() {
 
       {data && (
         <div className="space-y-4">
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,140px),1fr))] gap-3 sm:gap-4">
-            <KpiCard to="/dashboard/staff/properties" icon={FaHome} label="Total Properties" count={data.overall.totalProperties} delay={0} />
-            <KpiCard to="/dashboard/staff/properties" icon={FaDoorOpen} label="Total Units" count={data.overall.totalRooms} tone="green" delay={70} />
-            <KpiCard
-              to="/dashboard/staff/tenants"
-              icon={FaUsers}
-              label="Occupied / Vacant"
-              value={`${data.overall.occupiedRooms} / ${data.overall.vacantRooms}`}
-              display={
-                <>
-                  <CountUp value={data.overall.occupiedRooms} delay={140} /> / <CountUp value={data.overall.vacantRooms} delay={140} />
-                </>
-              }
-              detail={`${data.overall.occupiedRooms} occupied, ${data.overall.vacantRooms} vacant`}
-              delay={140}
-            />
-            <KpiCard
-              to="/dashboard/staff/payments"
-              icon={FaMoneyBillWave}
-              label="Rent Collected This Year"
-              count={Number(data.finance.collectedThisYear || 0)}
-              format={formatNairaCompact}
-              detail={`Exactly ${formatNaira(data.finance.collectedThisYear || 0)}`}
-              tone="green"
-              delay={210}
-            />
-            <KpiCard
-              to="/dashboard/staff/tenants"
-              icon={FaExclamationCircle}
-              label="Outstanding"
-              count={(properties || []).reduce((s, p) => s + Number(p.outstanding || 0), 0)}
-              format={formatNairaCompact}
-              detail={`Exactly ${formatNaira((properties || []).reduce((s, p) => s + Number(p.outstanding || 0), 0))}`}
-              tone="red"
-              delay={280}
-            />
-          </div>
+          <StatementCard
+            eyebrow="Your portfolio"
+            title={`${data.overall.totalProperties} propert${data.overall.totalProperties === 1 ? "y" : "ies"} · ${data.overall.totalRooms} units`}
+            badge={
+              <>
+                <div className="font-display text-2xl font-bold leading-none text-gold-300">
+                  {data.overall.totalRooms ? Math.round((data.overall.occupiedRooms / data.overall.totalRooms) * 100) : 0}%
+                </div>
+                <div className="text-[11px] text-[#F3D9A0]">occupied</div>
+              </>
+            }
+            progress={data.overall.totalRooms ? (data.overall.occupiedRooms / data.overall.totalRooms) * 100 : 0}
+            cols={4}
+            figures={[
+              { icon: FaMoneyBillWave, label: "Collected this year", value: formatNaira(data.finance.collectedThisYear || 0), sub: "Rent received", tone: "text-[#1F6B3A]", to: "/dashboard/staff/payments" },
+              { icon: FaExclamationCircle, label: "Outstanding", value: formatNaira(outstandingAll), sub: outstandingAll > 0 ? "Owed by tenants" : "Nothing owed", tone: outstandingAll > 0 ? "text-[#8A1C1C]" : "text-[#1F6B3A]", to: "/dashboard/staff/tenants" },
+              { icon: FaUsers, label: "Occupied / vacant", value: `${data.overall.occupiedRooms} / ${data.overall.vacantRooms}`, sub: `${data.overall.vacantRooms} unit${data.overall.vacantRooms === 1 ? "" : "s"} free`, to: "/dashboard/staff/tenants" },
+              { icon: FaDoorOpen, label: "Properties", value: data.overall.totalProperties, sub: `${data.overall.totalRooms} units in total`, to: "/dashboard/staff/properties" },
+            ]}
+          />
 
           <div className="anim-rise flex flex-wrap gap-4" style={{ "--d": "200ms" }}>
             <RentCollectionChart series={data.finance.yearSeries || []} total={data.finance.collectedThisYear || 0} />
