@@ -217,6 +217,7 @@ export default function Topbar({ title, subtitle }) {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              data-no-dirty
               placeholder="Search properties, tenants, or rooms…"
               className="min-h-[44px] w-full rounded-full border border-site-border bg-site-cream pl-11 pr-4 text-sm text-site-text outline-none placeholder:text-site-muted focus:border-brand-700 focus:bg-white focus:ring-[3px] focus:ring-[#F0D58A]"
             />

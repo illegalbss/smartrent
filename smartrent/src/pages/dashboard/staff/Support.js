@@ -8,6 +8,7 @@ import { STAFF_NAV } from "../../../config/navigation";
 import { supportApi } from "../../../api/support";
 import { searchHelp } from "../../../config/helpArticles";
 import { useAuth } from "../../../context/AuthContext";
+import useAutoRefresh from "../../../hooks/useAutoRefresh";
 
 const STATUS = { OPEN: ["amber", "Waiting for RentaFlow"], ANSWERED: ["green", "RentaFlow replied"], CLOSED: ["ink", "Closed"] };
 const when = (d) => new Date(d).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -31,6 +32,7 @@ function Thread({ id, onBack, onChanged }) {
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(load, [id]);
+  useAutoRefresh(load);
   useEffect(() => endRef.current?.scrollIntoView({ block: "end" }), [thread]);
 
   async function send(e) {
@@ -116,6 +118,7 @@ export default function Support() {
       .catch((e) => setError(e.message));
   }
   useEffect(load, []);
+  useAutoRefresh(load);
 
   async function submit(e) {
     e.preventDefault();

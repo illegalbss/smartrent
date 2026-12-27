@@ -9,6 +9,7 @@ import { STAFF_NAV } from "../../../config/navigation";
 import { noticesApi } from "../../../api/notices";
 import { propertiesApi } from "../../../api/properties";
 import { tenantsApi } from "../../../api/tenants";
+import useAutoRefresh from "../../../hooks/useAutoRefresh";
 
 const SEVERITY_TONE = { INFO: "brand", WARNING: "amber", VACATE_NOTICE: "red" };
 const SEVERITY_LABEL = { INFO: "Info", WARNING: "Warning", VACATE_NOTICE: "Notice to Vacate" };
@@ -155,6 +156,7 @@ export default function Notices() {
   }
 
   useEffect(load, []);
+  useAutoRefresh(load);
 
   async function handleSubmit(payload) {
     setSubmitting(true);

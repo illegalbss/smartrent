@@ -9,7 +9,8 @@ const {
   listAuditLog,
   listMonthlyLedger,
 } = require("../controllers/paymentController");
-const { downloadOwnStatement, downloadTenantStatement, downloadReceipt, downloadInvoice, downloadFinancialReport, downloadTenantFile } = require("../controllers/statementController");
+const { downloadOwnStatement,
+  downloadOwnReceipt, downloadTenantStatement, downloadReceipt, downloadInvoice, downloadFinancialReport, downloadTenantFile } = require("../controllers/statementController");
 
 const router = Router();
 const staff = requireStaff();
@@ -43,6 +44,7 @@ router.get("/payments/audit-log", staff, listAuditLog);
 router.get("/payments/ledger", staff, listMonthlyLedger);
 
 router.get("/tenant/payments/statement", requireAuth("tenant"), downloadOwnStatement);
+router.get("/tenant/payments/:paymentId/receipt", requireAuth("tenant"), downloadOwnReceipt);
 router.get("/tenants/:tenantId/payments/statement", staff, downloadTenantStatement);
 router.get("/tenants/:tenantId/payments/:paymentId/receipt", staff, downloadReceipt);
 router.get("/tenants/:tenantId/invoice", staff, downloadInvoice);

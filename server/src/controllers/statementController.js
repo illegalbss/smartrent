@@ -51,18 +51,32 @@ async function downloadTenantStatement(req, res, next) {
   }
 }
 
+async function receiptFor(tenant, paymentId, res) {
+  const index = tenant.payments.findIndex((p) => p.id === paymentId);
+  if (index === -1) return res.status(404).json({ success: false, error: "Payment not found." });
+  const payment = tenant.payments[index];
+  const landlord = await landlordInfo(tenant.landlordId);
+  const buffer = await renderReceipt({ tenant, payment, landlord, receiptIndex: index + 1 });
+  sendPdf(res, buffer, `${fileSafe(tenant.name)}_Receipt_${String(index + 1).padStart(3, "0")}.pdf`);
+}
+
 // Staff downloads a receipt for one specific payment.
 async function downloadReceipt(req, res, next) {
   try {
     const tenant = await prisma.tenant.findFirst({ where: { id: req.params.tenantId, landlordId: req.landlordId }, include: TENANT_INCLUDE });
     if (!tenant) return res.status(404).json({ success: false, error: "Tenant not found." });
-    const index = tenant.payments.findIndex((p) => p.id === req.params.paymentId);
-    if (index === -1) return res.status(404).json({ success: false, error: "Payment not found." });
-    const payment = tenant.payments[index];
+    await receiptFor(tenant, req.params.paymentId, res);
+  } catch (err) {
+    next(err);
+  }
+}
 
-    const landlord = await landlordInfo(req.landlordId);
-    const buffer = await renderReceipt({ tenant, payment, landlord, receiptIndex: index + 1 });
-    sendPdf(res, buffer, `${fileSafe(tenant.name)}_Receipt_${String(index + 1).padStart(3, "0")}.pdf`);
+// Tenant downloads a receipt for one of their own payments.
+async function downloadOwnReceipt(req, res, next) {
+  try {
+    const tenant = await prisma.tenant.findUnique({ where: { id: req.auth.id }, include: TENANT_INCLUDE });
+    if (!tenant) return res.status(404).json({ success: false, error: "Tenant not found." });
+    await receiptFor(tenant, req.params.paymentId, res);
   } catch (err) {
     next(err);
   }
@@ -138,4 +152,4 @@ async function downloadTenantFile(req, res, next) {
   }
 }
 
-module.exports = { downloadOwnStatement, downloadTenantStatement, downloadReceipt, downloadInvoice, downloadFinancialReport, downloadTenantFile };
+module.exports = { downloadOwnStatement, downloadOwnReceipt, downloadTenantStatement, downloadReceipt, downloadInvoice, downloadFinancialReport, downloadTenantFile };

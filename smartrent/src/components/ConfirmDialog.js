@@ -3,7 +3,7 @@ export default function ConfirmDialog({ open, title, body, confirmLabel = "Confi
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center px-4">
       <div className="absolute inset-0 bg-black/40" onClick={onCancel} />
-      <div className="relative w-full max-w-sm rounded-2xl bg-white p-6 shadow-soft">
+      <div role="dialog" aria-modal="true" className="relative w-full max-w-sm rounded-2xl bg-white p-6 shadow-soft">
         <h3 className="text-lg font-bold text-ink-900">{title}</h3>
         <p className="mt-2 text-sm text-ink-500">{body}</p>
         <div className="mt-6 flex gap-3">

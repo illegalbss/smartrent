@@ -37,6 +37,7 @@ import { maintenanceApi } from "../../../api/maintenance";
 import { useAuth } from "../../../context/AuthContext";
 import { api } from "../../../api/client";
 import { CountUp } from "../../../hooks/useCountUp";
+import useAutoRefresh from "../../../hooks/useAutoRefresh";
 
 const OWNERSHIP_FILTERS = [
   { value: "ALL", label: "Both" },
@@ -582,6 +583,21 @@ export default function StaffDashboard() {
   const [auditLogs, setAuditLogs] = useState(null);
   const [staffActivity, setStaffActivity] = useState(null);
   const [pendingMaintenance, setPendingMaintenance] = useState(0);
+
+  // Figures only (no loading flicker); re-run every minute by useAutoRefresh.
+  function refreshFigures() {
+    Promise.all([dashboardApi.get(), propertiesApi.list()])
+      .then(([dashRes, propsRes]) => {
+        setData(dashRes.data);
+        setProperties(propsRes.data);
+      })
+      .catch(() => {});
+    maintenanceApi
+      .listForStaff("PENDING")
+      .then((res) => setPendingMaintenance(res.data.length))
+      .catch(() => {});
+  }
+  useAutoRefresh(refreshFigures);
 
   useEffect(() => {
     Promise.all([dashboardApi.get(), propertiesApi.list()])

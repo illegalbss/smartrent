@@ -6,7 +6,8 @@ import { useAuth } from "../../context/AuthContext";
 
 // Page frame: sidebar, top bar (search, bell, account), then the page's own
 // heading and content — the heading sits in the page, as in the dashboard design.
-export default function DashboardShell({ navItems, title, subtitle, actions, children }) {
+// hideHeading: the page shows its own header (e.g. PageHero), so only the top bar keeps the title.
+export default function DashboardShell({ navItems, title, subtitle, actions, hideHeading = false, children }) {
   const { user } = useAuth();
   const isTenant = user?.role === "tenant";
   return (
@@ -15,7 +16,7 @@ export default function DashboardShell({ navItems, title, subtitle, actions, chi
       <div className="lg:pl-64 print:pl-0">
         <Topbar title={title} />
         <main className={`px-4 py-6 sm:px-6 lg:px-8 ${isTenant ? "pb-28 lg:pb-6" : ""}`}>
-          {(title || actions) && (
+          {!hideHeading && (title || actions) && (
             <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0">
                 {title && <h1 className="m-0 font-display text-[28px] font-bold leading-tight sm:text-[34px]">{title}</h1>}

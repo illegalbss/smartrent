@@ -386,6 +386,7 @@ function PropertiesDetailSection({ landlords }) {
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
+          data-no-dirty
           placeholder="Search landlord or property…"
           className="w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand-700 sm:w-64"
         />

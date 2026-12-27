@@ -26,6 +26,7 @@ import { printHtml, buildRentCollectionHtml, buildTenantStatementHtml, logPrint 
 import { paymentsApi } from "../../../api/payments";
 import { whatsappUrl, loginLinkMessage } from "../../../utils/whatsapp";
 import LoginLinksList from "../../../components/dashboard/LoginLinksList";
+import useAutoRefresh from "../../../hooks/useAutoRefresh";
 
 const PAYMENT_TONE = { PAID: "green", PARTIAL: "amber", OWING: "red", NO_PAYMENTS: "ink" };
 const PAYMENT_LABEL = { PAID: "Paid", PARTIAL: "Partial", OWING: "Outstanding", NO_PAYMENTS: "No Payments" };
@@ -243,6 +244,7 @@ export default function PropertyTenants() {
   }
 
   useEffect(load, [propertyId]);
+  useAutoRefresh(load);
 
   useEffect(() => {
     setPage(1);

@@ -4,6 +4,7 @@ import DashboardShell from "../../../components/dashboard/DashboardShell";
 import { Card, Badge, EmptyState, formatDate } from "../../../components/dashboard/UiKit";
 import { STAFF_NAV } from "../../../config/navigation";
 import { maintenanceApi } from "../../../api/maintenance";
+import useAutoRefresh from "../../../hooks/useAutoRefresh";
 
 const STATUS_TONE = { PENDING: "amber", IN_PROGRESS: "brand", COMPLETED: "green" };
 const STATUS_LABEL = { PENDING: "Pending", IN_PROGRESS: "In Progress", COMPLETED: "Completed" };
@@ -27,6 +28,7 @@ export default function Maintenance() {
   }
 
   useEffect(load, [filter]);
+  useAutoRefresh(load);
 
   async function handleStatusChange(id, status) {
     try {

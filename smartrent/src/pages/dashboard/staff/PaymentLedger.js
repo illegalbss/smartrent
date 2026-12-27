@@ -6,6 +6,7 @@ import { Badge, EmptyState, formatDate, formatNaira } from "../../../components/
 import { STAFF_NAV } from "../../../config/navigation";
 import { paymentsApi } from "../../../api/payments";
 import { useDocumentPreview } from "../../../components/documents/DocumentPreview";
+import useAutoRefresh from "../../../hooks/useAutoRefresh";
 
 const ring = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500";
 
@@ -102,6 +103,12 @@ export default function PaymentLedger() {
       .then((res) => setLedger(res.data))
       .catch((err) => setError(err.message));
   }, [month]);
+  useAutoRefresh(() =>
+    paymentsApi
+      .ledger(month)
+      .then((res) => setLedger(res.data))
+      .catch(() => {})
+  );
 
   const owingCount = ledger?.payments.filter((p) => p.status !== "PAID").length || 0;
 

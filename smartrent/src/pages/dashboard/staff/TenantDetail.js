@@ -46,6 +46,7 @@ import { secretariesApi } from "../../../api/secretaries";
 import { useAuth } from "../../../context/AuthContext";
 import { useDocumentPreview } from "../../../components/documents/DocumentPreview";
 import { unitName } from "../../../utils/unitName";
+import useAutoRefresh from "../../../hooks/useAutoRefresh";
 
 const DOC_TYPES = [
   { value: "REFEREE_FORM", label: "Referee Form" },
@@ -1048,6 +1049,7 @@ function ComplaintsTab({ tenantId, onNewComplaint }) {
     complaintsApi.listForStaff({ tenantId }).then((res) => setComplaints(res.data)).catch(() => {});
   }
   useEffect(load, [tenantId]);
+  useAutoRefresh(load);
 
   useEffect(() => {
     const self = user.role === "landlord" ? [{ id: user.id, name: `${user.fullName} (You)` }] : [];
@@ -1378,6 +1380,7 @@ export default function TenantDetail() {
   }
 
   useEffect(load, [id]);
+  useAutoRefresh(load);
 
   const [searchParams, setSearchParams] = useSearchParams();
   useEffect(() => {

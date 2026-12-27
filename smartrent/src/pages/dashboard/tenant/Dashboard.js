@@ -11,6 +11,7 @@ import { complaintsApi } from "../../../api/complaints";
 import { payWithPaystack } from "../../../utils/paystack";
 import { useAuth } from "../../../context/AuthContext";
 import { unitName } from "../../../utils/unitName";
+import useAutoRefresh from "../../../hooks/useAutoRefresh";
 
 const PAYMENT_METHODS = [
   { value: "card", label: "Pay with Card", sub: "Visa, Mastercard, Verve", icon: FaCreditCard, channels: ["card"] },
@@ -288,6 +289,7 @@ export default function TenantDashboard() {
   }
 
   useEffect(loadProfile, []);
+  useAutoRefresh(loadProfile);
 
   async function handlePayRent(channels) {
     setShowMethodModal(false);

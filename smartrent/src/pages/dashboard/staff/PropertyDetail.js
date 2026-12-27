@@ -27,6 +27,7 @@ import AuthImage from "../../../components/AuthImage";
 import { STAFF_NAV } from "../../../config/navigation";
 import { propertiesApi, roomsApi } from "../../../api/properties";
 import { tenantsApi } from "../../../api/tenants";
+import useAutoRefresh from "../../../hooks/useAutoRefresh";
 
 const FREQUENCY_LABEL = { MONTHLY: "month", QUARTERLY: "quarter", YEARLY: "year" };
 
@@ -209,6 +210,7 @@ export default function PropertyDetail() {
   }
 
   useEffect(load, [id]);
+  useAutoRefresh(load);
 
   useEffect(() => {
     function handleClickOutside(e) {

@@ -9,6 +9,7 @@ import { propertiesApi, roomsApi } from "../../../api/properties";
 import { tenantsApi } from "../../../api/tenants";
 import { whatsappUrl } from "../../../utils/whatsapp";
 import { unitName } from "../../../utils/unitName";
+import useAutoRefresh from "../../../hooks/useAutoRefresh";
 
 const ring = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500";
 const card = "rounded-[18px] border border-[#EFE6D6] bg-white";
@@ -302,7 +303,7 @@ export default function Tenants() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const closeSheet = useCallback(() => setSheetOpen(false), []);
 
-  useEffect(() => {
+  function load() {
     propertiesApi
       .list()
       .then((res) => setProperties(res.data))
@@ -311,7 +312,8 @@ export default function Tenants() {
       .list({ limit: 1000 })
       .then((res) => setTenants(res.data))
       .catch((err) => setError(err.message));
-  }, []);
+  }
+  useEffect(load, []);
 
   const propertyId = params.get("property") || properties?.[0]?.id || null;
   const property = properties?.find((p) => p.id === propertyId) || null;
@@ -324,6 +326,17 @@ export default function Tenants() {
       .then((res) => setRooms((r) => ({ ...r, [propertyId]: res.data })))
       .catch((err) => setError(err.message));
   }, [propertyId, rooms]);
+
+  // Every minute: fresh tenants, properties and this property's rooms.
+  useAutoRefresh(() => {
+    load();
+    if (propertyId) {
+      roomsApi
+        .list(propertyId)
+        .then((res) => setRooms((r) => ({ ...r, [propertyId]: res.data })))
+        .catch(() => {});
+    }
+  });
 
   function chooseProperty(id) {
     const next = new URLSearchParams(params);
@@ -417,6 +430,7 @@ export default function Tenants() {
                 id="tenant-search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
+                data-no-dirty
                 placeholder="Find a tenant in any property"
                 className="min-h-[44px] w-full rounded-xl border-[1.5px] border-[#D9CFBD] bg-white pl-10 pr-9 text-base text-site-text outline-none focus:border-brand-700 focus:ring-[3px] focus:ring-[#F0D58A]"
               />

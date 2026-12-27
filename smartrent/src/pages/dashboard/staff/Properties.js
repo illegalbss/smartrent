@@ -9,6 +9,7 @@ import FormField from "../../../components/FormField";
 import AuthImage from "../../../components/AuthImage";
 import { STAFF_NAV } from "../../../config/navigation";
 import { propertiesApi } from "../../../api/properties";
+import useAutoRefresh from "../../../hooks/useAutoRefresh";
 
 function PropertyThumb({ property }) {
   const icon = (
@@ -198,6 +199,7 @@ export default function Properties() {
   }
 
   useEffect(load, []);
+  useAutoRefresh(load);
 
   // The dashboard's "Add Property" button links here with ?add=1.
   const [searchParams, setSearchParams] = useSearchParams();

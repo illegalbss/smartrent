@@ -7,6 +7,7 @@ import ConfirmDialog from "../../../components/ConfirmDialog";
 import { STAFF_NAV } from "../../../config/navigation";
 import { complaintsApi } from "../../../api/complaints";
 import { unitName } from "../../../utils/unitName";
+import useAutoRefresh from "../../../hooks/useAutoRefresh";
 
 export default function Complaints() {
   const [complaints, setComplaints] = useState(null);
@@ -25,6 +26,7 @@ export default function Complaints() {
   }
 
   useEffect(load, [filter]);
+  useAutoRefresh(load);
 
   async function handleRespond(e) {
     e.preventDefault();

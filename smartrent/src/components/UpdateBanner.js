@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { FaSyncAlt } from "react-icons/fa";
 import { isUpdateAvailable, refreshApp } from "../utils/appUpdate";
+import { hasUnsavedWork } from "../utils/unsavedWork";
 
 const CHECK_EVERY_MS = 5 * 60 * 1000;
 
-// Shown app-wide when a newer version has been deployed. Checks on load,
+// Keeps the app on the newest version: updates itself when it's safe, and
+// otherwise shows this bar. Checks on load,
 // every few minutes, and whenever the app comes back to the foreground
 // (e.g. reopening the installed app on a phone).
 export default function UpdateBanner() {
@@ -13,8 +15,24 @@ export default function UpdateBanner() {
 
   useEffect(() => {
     let cancelled = false;
+    // A new version installs itself straight away unless someone is in the
+    // middle of typing or has a pop-up open; then the bar below offers it.
     async function check() {
-      if ((await isUpdateAvailable()) && !cancelled) setAvailable(true);
+      if (!(await isUpdateAvailable()) || cancelled) return;
+      // Never reload twice in 10 minutes (avoids a loop if the old version is still being served).
+      let recent = false;
+      try {
+        recent = Date.now() - Number(sessionStorage.getItem("rf_auto_update_at") || 0) < 600000;
+      } catch {}
+      if (!recent && !hasUnsavedWork()) {
+        try {
+          sessionStorage.setItem("rf_auto_update_at", String(Date.now()));
+        } catch {}
+        setRefreshing(true);
+        refreshApp();
+        return;
+      }
+      setAvailable(true);
     }
     function onVisible() {
       if (document.visibilityState === "visible") check();
