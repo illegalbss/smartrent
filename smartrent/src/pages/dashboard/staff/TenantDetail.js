@@ -24,6 +24,7 @@ import {
   FaMapMarkerAlt,
   FaPhoneAlt,
   FaEnvelope,
+  FaHistory,
 } from "react-icons/fa";
 import { whatsappUrl, loginLinkMessage } from "../../../utils/whatsapp";
 import DashboardShell from "../../../components/dashboard/DashboardShell";
@@ -254,6 +255,29 @@ function unitLabel(tenant) {
   return `${word} ${tenant.room.roomNumber}`;
 }
 
+const OLD_TAG = "Old record";
+function paymentMethod(p) {
+  if (p.source === "PAYSTACK") return "Paystack";
+  const m = /^Method:\s*([^·]+)/.exec(p.notes || "");
+  if (m) return m[1].trim();
+  const plain = (p.notes || "").trim();
+  return PAYMENT_METHODS.find((x) => x.toLowerCase() === plain.toLowerCase()) || "Manual";
+}
+function isOldRecord(p) {
+  return (p.notes || "").split("·").some((part) => part.trim() === OLD_TAG);
+}
+function paymentReason(p) {
+  return (p.notes || "")
+    .split("·")
+    .map((part) => part.trim())
+    .filter((part) => part && !/^Method:/.test(part) && part !== OLD_TAG && !PAYMENT_METHODS.some((x) => x.toLowerCase() === part.toLowerCase()))
+    .join(" · ");
+}
+function todayIso() {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
 function periodLabel(start, end, fallbackDate) {
   if (start && end) return `${formatDate(start)} – ${formatDate(end)}`;
   return fallbackDate ? `Paid ${formatDate(fallbackDate)}` : "—";
@@ -261,7 +285,7 @@ function periodLabel(start, end, fallbackDate) {
 
 // "add" mode asks for the payment method and continues to a confirm sheet;
 // "edit" mode saves directly, as before.
-function PaymentForm({ mode = "add", initial, onSubmit, onCancel, submitting, error }) {
+function PaymentForm({ mode = "add", old = false, initial, onSubmit, onCancel, submitting, error }) {
   const isAdd = mode === "add";
   const [form, setForm] = useState(
     initial || { amount: "", datePaid: "", coverageStart: "", coverageEnd: "", status: "PAID", notes: "", method: "Cash" }
@@ -274,8 +298,22 @@ function PaymentForm({ mode = "add", initial, onSubmit, onCancel, submitting, er
         onSubmit(form);
       }}
     >
+      {old && (
+        <div className="mb-4 rounded-xl border border-gold-200 bg-gold-50 px-3.5 py-3 text-xs text-[#6B4E00]">
+          <span className="font-bold">Adding an old payment.</span> Use this for rent paid before you started using RentaFlow, or any
+          past payment you want on record. Pick the date it was paid and say why you&apos;re adding it.
+        </div>
+      )}
       <FormField label="Amount (₦)" name="amount" type="number" value={form.amount} onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))} required />
-      <FormField label="Date Paid" name="datePaid" type="date" value={form.datePaid} onChange={(e) => setForm((f) => ({ ...f, datePaid: e.target.value }))} required />
+      <FormField
+        label={old ? "Date it was paid" : "Date Paid"}
+        name="datePaid"
+        type="date"
+        value={form.datePaid}
+        max={old ? todayIso() : undefined}
+        onChange={(e) => setForm((f) => ({ ...f, datePaid: e.target.value }))}
+        required
+      />
       <div className="grid grid-cols-1 gap-x-3 sm:grid-cols-2">
         <FormField label="Coverage Start" name="coverageStart" type="date" value={form.coverageStart} onChange={(e) => setForm((f) => ({ ...f, coverageStart: e.target.value }))} />
         <FormField label="Coverage End" name="coverageEnd" type="date" value={form.coverageEnd} onChange={(e) => setForm((f) => ({ ...f, coverageEnd: e.target.value }))} />
@@ -317,7 +355,14 @@ function PaymentForm({ mode = "add", initial, onSubmit, onCancel, submitting, er
           </div>
         </fieldset>
       )}
-      <FormField label="Notes (optional)" name="notes" value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} />
+      <FormField
+        label={old ? "Reason / note" : "Reason / note (optional)"}
+        name="notes"
+        value={form.notes}
+        placeholder={old ? "e.g. Paid before we started using RentaFlow" : "e.g. Paid at the office"}
+        onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
+        required={old}
+      />
       {error && <p className="mb-4 text-sm font-medium text-red-500">{error}</p>}
       <div className="flex gap-3">
         <button type="button" onClick={onCancel} className="flex-1 rounded-xl border border-ink-200 py-2.5 text-sm font-bold text-ink-600 hover:bg-ink-50">
@@ -550,15 +595,20 @@ function OverviewTab({ tenant }) {
   );
 }
 
-function PaymentsTab({ tenant, tenantId, onAdd, onEdit, onDelete }) {
+function PaymentsTab({ tenant, tenantId, onAdd, onAddOld, onEdit, onDelete }) {
   const preview = useDocumentPreview();
   return (
     <Card
       title="Payment History"
       action={
-        <button onClick={onAdd} className="inline-flex items-center gap-1.5 rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-600">
-          <FaPlus size={11} /> Record Payment
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={onAddOld} className="inline-flex items-center gap-1.5 rounded-lg border border-gold-300 bg-gold-50 px-3 py-1.5 text-xs font-bold text-brand-700 hover:border-brand-300">
+            <FaHistory size={11} /> Add old payment
+          </button>
+          <button onClick={onAdd} className="inline-flex items-center gap-1.5 rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-600">
+            <FaPlus size={11} /> Record Payment
+          </button>
+        </div>
       }
     >
       {tenant.payments.length === 0 ? (
@@ -573,6 +623,7 @@ function PaymentsTab({ tenant, tenantId, onAdd, onEdit, onDelete }) {
                 <th className="py-2 pr-4">Amount</th>
                 <th className="py-2 pr-4">Method</th>
                 <th className="py-2 pr-4">Status</th>
+                <th className="py-2 pr-4">Reason / note</th>
                 <th className="py-2 pr-4"></th>
               </tr>
             </thead>
@@ -580,14 +631,22 @@ function PaymentsTab({ tenant, tenantId, onAdd, onEdit, onDelete }) {
               {tenant.payments.map((p) => (
                 <tr key={p.id}>
                   <td className="py-2.5 pr-4 font-mono text-xs text-ink-500">{p.id.slice(-8).toUpperCase()}</td>
-                  <td className="py-2.5 pr-4">{formatDate(p.datePaid)}</td>
+                  <td className="py-2.5 pr-4">
+                    <span className="whitespace-nowrap">{formatDate(p.datePaid)}</span>
+                    {isOldRecord(p) && (
+                      <span className="ml-1.5 inline-block rounded-full bg-gold-100 px-2 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wide text-[#6B4E00]">
+                        Old record
+                      </span>
+                    )}
+                  </td>
                   <td className="py-2.5 pr-4 font-semibold text-ink-800">{formatNaira(p.amount)}</td>
                   <td className="py-2.5 pr-4">
-                    <Badge tone={p.source === "PAYSTACK" ? "brand" : "ink"}>{p.source === "PAYSTACK" ? "Paystack" : "Manual"}</Badge>
+                    <Badge tone={p.source === "PAYSTACK" ? "brand" : "ink"}>{paymentMethod(p)}</Badge>
                   </td>
                   <td className="py-2.5 pr-4">
-                    <Badge tone={p.status === "PAID" ? "green" : p.status === "PARTIAL" ? "amber" : "red"}>{p.status}</Badge>
+                    <Badge tone={p.status === "PAID" ? "green" : p.status === "PARTIAL" ? "amber" : "red"}>{PAYMENT_STATUS_LABEL[p.status] || p.status}</Badge>
                   </td>
+                  <td className="max-w-[260px] py-2.5 pr-4 text-xs text-ink-600">{paymentReason(p) || <span className="text-ink-300">—</span>}</td>
                   <td className="py-2.5 pr-4">
                     <div className="flex gap-2.5">
                       <button
@@ -1362,7 +1421,7 @@ export default function TenantDetail() {
       setPaymentModal(null);
       setConfirmError("");
       // One reference per confirmation, reused if "Retry" is pressed.
-      setPendingPayment({ ...form, clientRef: newClientRef() });
+      setPendingPayment({ ...form, old: !!paymentModal.old, clientRef: newClientRef() });
       return;
     }
     setSubmitting(true);
@@ -1386,7 +1445,7 @@ export default function TenantDetail() {
     setConfirmError("");
     let saved;
     try {
-      const notes = [`Method: ${form.method}`, form.notes?.trim()].filter(Boolean).join(" · ");
+      const notes = [`Method: ${form.method}`, form.old ? OLD_TAG : null, form.notes?.trim()].filter(Boolean).join(" · ");
       const res = await paymentsApi.createChecked(id, { ...paymentPayload(form), notes }, form.clientRef);
       saved = res.data;
     } catch (err) {
@@ -1414,7 +1473,7 @@ export default function TenantDetail() {
   }
 
   function handleEditPendingPayment() {
-    setPaymentModal({ mode: "add", draft: pendingPayment });
+    setPaymentModal({ mode: "add", draft: pendingPayment, old: pendingPayment.old });
     setPendingPayment(null);
   }
 
@@ -1628,6 +1687,9 @@ export default function TenantDetail() {
 
           {/* Account actions */}
           <div className="flex flex-wrap gap-2">
+            <button onClick={() => setPaymentModal({ mode: "add", old: true })} disabled={!tenant.room} className={`${smallBtn} disabled:opacity-40`}>
+              <FaHistory size={12} /> Add old payment
+            </button>
             <button onClick={() => setEditModal(true)} className={smallBtn}>
               <FaEdit size={12} /> Edit tenant
             </button>
@@ -1673,6 +1735,7 @@ export default function TenantDetail() {
               tenant={tenant}
               tenantId={id}
               onAdd={() => setPaymentModal({ mode: "add" })}
+              onAddOld={() => setPaymentModal({ mode: "add", old: true })}
               onEdit={(p) => setPaymentModal({ mode: "edit", payment: p })}
               onDelete={(p) => setDeletePayment(p)}
             />
@@ -1699,7 +1762,7 @@ export default function TenantDetail() {
         {tenant && <TenantEditForm tenant={tenant} onSubmit={handleEditSubmit} onCancel={() => setEditModal(false)} submitting={submitting} error={formError} />}
       </Modal>
 
-      <Modal open={!!paymentModal} title={paymentModal?.mode === "add" ? "Add Payment" : "Edit Payment"} onClose={() => setPaymentModal(null)}>
+      <Modal open={!!paymentModal} title={paymentModal?.mode === "add" ? (paymentModal.old ? "Add Old Payment" : "Add Payment") : "Edit Payment"} onClose={() => setPaymentModal(null)}>
         {paymentModal && (
           <PaymentForm
             initial={
@@ -1715,6 +1778,7 @@ export default function TenantDetail() {
                 : paymentModal.draft
             }
             mode={paymentModal.mode}
+            old={!!paymentModal.old}
             onSubmit={handlePaymentSubmit}
             onCancel={() => setPaymentModal(null)}
             submitting={submitting}

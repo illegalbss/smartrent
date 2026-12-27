@@ -12,6 +12,8 @@ export default function FormField({
   disabled,
   error,
   name,
+  min,
+  max,
 }) {
   const [showPassword, setShowPassword] = useState(false);
   const isPassword = type === "password";
@@ -37,6 +39,8 @@ export default function FormField({
           value={value}
           onChange={onChange}
           placeholder={placeholder}
+          min={min}
+          max={max}
           required={required}
           disabled={disabled}
           className={`w-full rounded-xl border bg-ink-50 py-3 text-sm text-ink-900 outline-none transition placeholder:text-ink-400 focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-100 disabled:cursor-not-allowed disabled:opacity-60 ${
