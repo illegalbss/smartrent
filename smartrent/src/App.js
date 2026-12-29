@@ -5,43 +5,72 @@ import InstallPrompt from "./components/InstallPrompt";
 import UpdateBanner from "./components/UpdateBanner";
 import { DocumentPreviewProvider } from "./components/documents/DocumentPreview";
 import Landing from "./pages/Landing";
-import Features from "./pages/Features";
-import PaymentSuccessPreview from "./pages/dev/PaymentSuccessPreview";
 import Login from "./pages/Login";
-import Register from "./pages/Register";
-import ForgotPassword from "./pages/ForgotPassword";
-import AcceptInvite from "./pages/AcceptInvite";
-import ResetPassword from "./pages/ResetPassword";
-import StaffDashboard from "./pages/dashboard/staff/Dashboard";
-import Properties from "./pages/dashboard/staff/Properties";
-import PropertyDetail from "./pages/dashboard/staff/PropertyDetail";
-import Tenants from "./pages/dashboard/staff/Tenants";
-import PropertyTenants from "./pages/dashboard/staff/PropertyTenants";
-import TenantDetail from "./pages/dashboard/staff/TenantDetail";
-import PaymentLedger from "./pages/dashboard/staff/PaymentLedger";
-import Documents from "./pages/dashboard/staff/Documents";
-import History from "./pages/dashboard/staff/History";
-import Accounts from "./pages/dashboard/staff/Accounts";
-import Reports from "./pages/dashboard/staff/Reports";
-import StaffMaintenance from "./pages/dashboard/staff/Maintenance";
-import StaffNotices from "./pages/dashboard/staff/Notices";
-import StaffHouseRules from "./pages/dashboard/staff/HouseRules";
-import Complaints from "./pages/dashboard/staff/Complaints";
-import Secretaries from "./pages/dashboard/staff/Secretaries";
-import PayoutSetup from "./pages/dashboard/staff/PayoutSetup";
-import Subscription from "./pages/dashboard/staff/Subscription";
-import Support from "./pages/dashboard/staff/Support";
-import TenantDashboard from "./pages/dashboard/tenant/Dashboard";
-import TenantPayments from "./pages/dashboard/tenant/Payments";
-import TenantMaintenance from "./pages/dashboard/tenant/Maintenance";
-import TenantNotices from "./pages/dashboard/tenant/Notices";
-import TenantHouseRules from "./pages/dashboard/tenant/HouseRules";
-import TenantComplaints from "./pages/dashboard/tenant/Complaints";
-import Settings from "./pages/dashboard/Settings";
 import NotFound from "./pages/NotFound";
-import AdminLogin from "./pages/admin/AdminLogin";
-import AdminDashboard from "./pages/admin/AdminDashboard";
 import { STAFF_NAV, TENANT_NAV } from "./config/navigation";
+import { lazy, Suspense } from "react";
+import { refreshApp } from "./utils/appUpdate";
+
+// Pages load only when first opened, so the app starts much faster. If a page
+// file is missing because a newer version went live, refresh once into the
+// new version instead of showing a broken screen.
+function lazyPage(load) {
+  return lazy(() =>
+    load().catch((err) => {
+      let recent = false;
+      try {
+        recent = Date.now() - Number(sessionStorage.getItem("rf_chunk_reload_at") || 0) < 600000;
+        if (!recent) sessionStorage.setItem("rf_chunk_reload_at", String(Date.now()));
+      } catch {}
+      if (recent || !navigator.onLine) throw err;
+      refreshApp();
+      return new Promise(() => {});
+    })
+  );
+}
+
+const Features = lazyPage(() => import("./pages/Features"));
+const PaymentSuccessPreview = lazyPage(() => import("./pages/dev/PaymentSuccessPreview"));
+const Register = lazyPage(() => import("./pages/Register"));
+const ForgotPassword = lazyPage(() => import("./pages/ForgotPassword"));
+const AcceptInvite = lazyPage(() => import("./pages/AcceptInvite"));
+const ResetPassword = lazyPage(() => import("./pages/ResetPassword"));
+const StaffDashboard = lazyPage(() => import("./pages/dashboard/staff/Dashboard"));
+const Properties = lazyPage(() => import("./pages/dashboard/staff/Properties"));
+const PropertyDetail = lazyPage(() => import("./pages/dashboard/staff/PropertyDetail"));
+const Tenants = lazyPage(() => import("./pages/dashboard/staff/Tenants"));
+const PropertyTenants = lazyPage(() => import("./pages/dashboard/staff/PropertyTenants"));
+const TenantDetail = lazyPage(() => import("./pages/dashboard/staff/TenantDetail"));
+const PaymentLedger = lazyPage(() => import("./pages/dashboard/staff/PaymentLedger"));
+const Documents = lazyPage(() => import("./pages/dashboard/staff/Documents"));
+const History = lazyPage(() => import("./pages/dashboard/staff/History"));
+const Accounts = lazyPage(() => import("./pages/dashboard/staff/Accounts"));
+const Reports = lazyPage(() => import("./pages/dashboard/staff/Reports"));
+const StaffMaintenance = lazyPage(() => import("./pages/dashboard/staff/Maintenance"));
+const StaffNotices = lazyPage(() => import("./pages/dashboard/staff/Notices"));
+const StaffHouseRules = lazyPage(() => import("./pages/dashboard/staff/HouseRules"));
+const Complaints = lazyPage(() => import("./pages/dashboard/staff/Complaints"));
+const Secretaries = lazyPage(() => import("./pages/dashboard/staff/Secretaries"));
+const PayoutSetup = lazyPage(() => import("./pages/dashboard/staff/PayoutSetup"));
+const Subscription = lazyPage(() => import("./pages/dashboard/staff/Subscription"));
+const Support = lazyPage(() => import("./pages/dashboard/staff/Support"));
+const TenantDashboard = lazyPage(() => import("./pages/dashboard/tenant/Dashboard"));
+const TenantPayments = lazyPage(() => import("./pages/dashboard/tenant/Payments"));
+const TenantMaintenance = lazyPage(() => import("./pages/dashboard/tenant/Maintenance"));
+const TenantNotices = lazyPage(() => import("./pages/dashboard/tenant/Notices"));
+const TenantHouseRules = lazyPage(() => import("./pages/dashboard/tenant/HouseRules"));
+const TenantComplaints = lazyPage(() => import("./pages/dashboard/tenant/Complaints"));
+const Settings = lazyPage(() => import("./pages/dashboard/Settings"));
+const AdminLogin = lazyPage(() => import("./pages/admin/AdminLogin"));
+const AdminDashboard = lazyPage(() => import("./pages/admin/AdminDashboard"));
+
+function PageLoading() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-site-cream" role="status" aria-label="Loading">
+      <span className="h-9 w-9 animate-spin rounded-full border-[3px] border-[#EFE6D6] border-t-brand-700" />
+    </div>
+  );
+}
 
 const STAFF_ROLES = ["landlord", "secretary"];
 
@@ -49,6 +78,7 @@ export default function App() {
   return (
     <AuthProvider>
       <DocumentPreviewProvider>
+      <Suspense fallback={<PageLoading />}>
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/features" element={<Features />} />
@@ -309,6 +339,7 @@ export default function App() {
 
         <Route path="*" element={<NotFound />} />
       </Routes>
+      </Suspense>
       </DocumentPreviewProvider>
       <InstallPrompt />
       <UpdateBanner />

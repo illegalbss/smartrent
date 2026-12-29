@@ -2,14 +2,14 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { FaArrowLeft, FaCrown, FaEnvelope, FaLock } from "react-icons/fa";
 import FormField from "../../components/FormField";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth, takeLogoutNotice } from "../../context/AuthContext";
 
 export default function AdminLogin() {
   const { login, user } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(() => takeLogoutNotice());
   const [submitting, setSubmitting] = useState(false);
 
   // Already signed in as anyone? Send them back to their own dashboard;

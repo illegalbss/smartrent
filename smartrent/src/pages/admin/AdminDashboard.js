@@ -21,6 +21,8 @@ import {
   FaTimesCircle,
   FaUniversity,
   FaHeadset,
+  FaBars,
+  FaTimes,
 } from "react-icons/fa";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import { superAdminApi } from "../../api/superAdmin";
@@ -783,6 +785,14 @@ function TransactionsSection({ transactions }) {
 export default function AdminDashboard() {
   const { user, logout } = useAuth();
   const [section, setSection] = useState("overview");
+  const [navOpen, setNavOpen] = useState(false);
+  // Close the phone menu with the Escape key.
+  useEffect(() => {
+    if (!navOpen) return undefined;
+    const onKey = (e) => e.key === "Escape" && setNavOpen(false);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [navOpen]);
   // New landlord support messages: checked now and every minute while open.
   const [supportUnread, setSupportUnread] = useState(0);
   useEffect(() => {
@@ -902,9 +912,35 @@ export default function AdminDashboard() {
       {/* Phones: a top bar with a scrollable row of sections. lg+: deep-maroon sidebar. */}
       {/* Stays put while the page scrolls: a pinned top bar on phones, a
           full-height sidebar on computers (scrolls inside itself if needed). */}
-      <aside className="sticky top-0 z-30 shrink-0 bg-site-deep px-4 py-4 text-[#E8DADA] shadow-[0_6px_18px_rgba(0,0,0,0.18)] lg:flex lg:h-screen lg:w-60 lg:flex-col lg:overflow-y-auto lg:px-4 lg:py-6 lg:shadow-none">
-        <div className="flex items-center justify-between gap-3 lg:block">
-          <div className="flex items-center gap-2.5 px-2 text-white lg:pb-5">
+      {/* Phones: a slim top bar with a menu button; the sections open as a
+          sidebar that slides in from the left. Computers: the sidebar stays put. */}
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-3 bg-site-deep px-4 py-3 text-white shadow-[0_6px_18px_rgba(0,0,0,0.18)] lg:hidden">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
+              <rect width="36" height="36" rx="10" fill="#D4A017" />
+              <path d="M9 18l9-7 9 7v9H9z" fill="none" stroke="#2B0808" strokeWidth="2.4" strokeLinejoin="round" />
+              <path d="M15 27v-6h6v6" fill="none" stroke="#2B0808" strokeWidth="2.4" />
+            </svg>
+          <span className="truncate font-display text-[20px] font-bold">{SECTIONS.find((x) => x.key === section)?.label || "Admin"}</span>
+        </div>
+        <button
+          onClick={() => setNavOpen(true)}
+          aria-label="Open menu"
+          aria-expanded={navOpen}
+          className={`relative flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 ${adminRing}`}
+        >
+          <FaBars size={17} aria-hidden="true" />
+          {supportUnread > 0 && <span className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-gold-500 ring-2 ring-site-deep" aria-hidden="true" />}
+        </button>
+      </header>
+      {navOpen && <div className="anim-fade fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={() => setNavOpen(false)} aria-hidden="true" />}
+
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col overflow-y-auto bg-site-deep px-4 py-6 text-[#E8DADA] shadow-2xl transition-transform duration-300 lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-60 lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:shadow-none ${navOpen ? "translate-x-0" : "-translate-x-full"}`}
+        aria-label="Admin menu"
+      >
+        <div className="flex items-center justify-between gap-3 pb-5">
+          <div className="flex items-center gap-2.5 px-2 text-white">
             <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
               <rect width="36" height="36" rx="10" fill="#D4A017" />
               <path d="M9 18l9-7 9 7v9H9z" fill="none" stroke="#2B0808" strokeWidth="2.4" strokeLinejoin="round" />
@@ -912,20 +948,23 @@ export default function AdminDashboard() {
             </svg>
             <span className="font-display text-[22px] font-bold">Admin</span>
           </div>
-          <button onClick={logout} className={`flex min-h-[44px] items-center gap-2 rounded-xl px-3 text-sm font-medium hover:bg-[#431010] lg:hidden ${adminRing}`}>
-            <FaSignOutAlt size={13} aria-hidden="true" /> Logout
+          <button onClick={() => setNavOpen(false)} aria-label="Close menu" className={`flex h-10 w-10 items-center justify-center rounded-xl hover:bg-[#431010] lg:hidden ${adminRing}`}>
+            <FaTimes size={16} aria-hidden="true" />
           </button>
         </div>
-        <nav aria-label="Admin sections" className="mt-3 flex flex-wrap gap-1.5 lg:mt-0 lg:flex-col lg:flex-nowrap">
+        <nav aria-label="Admin sections" className="flex flex-col gap-1.5">
           {SECTIONS.map((s) => (
             <button
               key={s.key}
-              onClick={() => setSection(s.key)}
+              onClick={() => {
+                setSection(s.key);
+                setNavOpen(false);
+              }}
               aria-current={section === s.key ? "page" : undefined}
               className={`relative flex min-h-[44px] shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl px-3.5 text-left text-[15px] transition-all duration-200 ${adminRing} ${
                 section === s.key
-                  ? "bg-[#431010] font-semibold text-white lg:before:absolute lg:before:bottom-2.5 lg:before:left-0 lg:before:top-2.5 lg:before:w-1 lg:before:rounded-full lg:before:bg-gold-500"
-                  : "font-medium hover:bg-[#431010] motion-safe:lg:hover:translate-x-1"
+                  ? "bg-[#431010] font-semibold text-white before:absolute before:bottom-2.5 before:left-0 before:top-2.5 before:w-1 before:rounded-full before:bg-gold-500"
+                  : "font-medium hover:bg-[#431010] motion-safe:hover:translate-x-1"
               }`}
             >
               <s.icon size={13} aria-hidden="true" className={section === s.key ? "text-gold-400" : ""} /> {s.label}
@@ -937,7 +976,7 @@ export default function AdminDashboard() {
             </button>
           ))}
         </nav>
-        <div className="mt-8 hidden border-t border-white/10 pt-4 lg:mt-auto lg:block">
+        <div className="mt-auto border-t border-white/10 pt-4">
           <p className="m-0 flex items-center gap-2 px-3 text-xs text-[#F3D9A0]">
             <FaCrown size={11} aria-hidden="true" /> {user.fullName}
           </p>

@@ -4,7 +4,7 @@ import { FaEnvelope, FaLock, FaUser, FaBuilding, FaUserTie, FaPhone } from "reac
 import AuthLayout from "../components/AuthLayout";
 import FormField from "../components/FormField";
 import RoleSelector from "../components/RoleSelector";
-import { useAuth } from "../context/AuthContext";
+import { useAuth, takeLogoutNotice } from "../context/AuthContext";
 import DownloadAppButton from "../components/DownloadAppButton";
 
 const ROLES = [
@@ -20,7 +20,7 @@ export default function Login() {
   const [role, setRole] = useState("landlord");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(() => takeLogoutNotice());
   const [submitting, setSubmitting] = useState(false);
   const isTenant = role === "tenant";
 

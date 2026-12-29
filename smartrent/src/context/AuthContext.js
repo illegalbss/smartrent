@@ -32,6 +32,42 @@ const CHANGE_PASSWORD_PATH = {
 };
 const ACCEPT_INVITE_PATH = { secretary: "/auth/secretary/accept-invite", tenant: "/auth/tenant/accept-invite" };
 
+// Logged out automatically after an hour with no use, so a phone or computer
+// left alone doesn't stay signed in. The last-use time is kept in this
+// browser so it also counts while the app is closed.
+const IDLE_LIMIT_MS = 60 * 60 * 1000;
+const LAST_ACTIVE_KEY = "rf_last_active";
+const NOTICE_KEY = "rf_logout_notice";
+const IDLE_NOTICE = "You were logged out because RentaFlow wasn't used for an hour. Please log in again.";
+
+function readLastActive() {
+  try {
+    return Number(localStorage.getItem(LAST_ACTIVE_KEY) || 0);
+  } catch {
+    return 0;
+  }
+}
+function writeLastActive(t = Date.now()) {
+  try {
+    localStorage.setItem(LAST_ACTIVE_KEY, String(t));
+  } catch {}
+}
+const idleTooLong = () => {
+  const last = readLastActive();
+  return last > 0 && Date.now() - last > IDLE_LIMIT_MS;
+};
+
+// The login pages show this once, after an automatic logout.
+export function takeLogoutNotice() {
+  try {
+    const msg = sessionStorage.getItem(NOTICE_KEY);
+    sessionStorage.removeItem(NOTICE_KEY);
+    return msg || "";
+  } catch {
+    return "";
+  }
+}
+
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
@@ -45,6 +81,15 @@ export function AuthProvider({ children }) {
         setReady(true);
         return;
       }
+      if (idleTooLong()) {
+        setToken(null);
+        try {
+          sessionStorage.setItem(NOTICE_KEY, IDLE_NOTICE);
+        } catch {}
+        setReady(true);
+        return;
+      }
+      writeLastActive();
       const role = decodeRole(token);
       const path = PROFILE_PATH[role];
       if (!path) {
@@ -63,9 +108,43 @@ export function AuthProvider({ children }) {
     restoreSession();
   }, []);
 
+  // While logged in: note each tap or key press (at most every 30 seconds),
+  // and log out once an hour has passed with none — checked every minute and
+  // whenever the app is opened again.
+  useEffect(() => {
+    if (!user) return undefined;
+    writeLastActive();
+    let lastWrite = Date.now();
+    const onActivity = () => {
+      if (Date.now() - lastWrite > 30000) {
+        lastWrite = Date.now();
+        writeLastActive(lastWrite);
+      }
+    };
+    const check = () => {
+      if (!idleTooLong()) return;
+      try {
+        sessionStorage.setItem(NOTICE_KEY, IDLE_NOTICE);
+      } catch {}
+      setToken(null);
+      setUser(null);
+    };
+    const onVisible = () => document.visibilityState === "visible" && check();
+    const events = ["pointerdown", "keydown", "touchstart", "scroll"];
+    events.forEach((e) => window.addEventListener(e, onActivity, { passive: true, capture: true }));
+    document.addEventListener("visibilitychange", onVisible);
+    const timer = setInterval(check, 60000);
+    return () => {
+      events.forEach((e) => window.removeEventListener(e, onActivity, { capture: true }));
+      document.removeEventListener("visibilitychange", onVisible);
+      clearInterval(timer);
+    };
+  }, [user]);
+
   async function login(email, password, role) {
     try {
       const { data } = await api.post(LOGIN_PATH[role], { email, password });
+      writeLastActive();
       setToken(data.token);
       const profile = normalize(data[role], role);
       setUser(profile);
