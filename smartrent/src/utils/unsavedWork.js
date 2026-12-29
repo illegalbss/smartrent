@@ -13,7 +13,11 @@ export function startUnsavedTracking() {
       if (!(el instanceof HTMLElement)) return;
       if (el.closest("[data-no-dirty]")) return; // e.g. search boxes
       if (el.getAttribute("type") === "search") return;
-      (el.closest("form") || el).setAttribute("data-dirty", "1");
+      // Only real forms count. Filters, drop-downs and search boxes outside a
+      // form lose nothing on a reload, so they must not hold back an update.
+      const form = el.closest("form");
+      if (form) form.setAttribute("data-dirty", "1");
+      else if (el.tagName === "TEXTAREA") el.setAttribute("data-dirty", el.value ? "1" : "");
     },
     true
   );
@@ -33,8 +37,10 @@ export function startUnsavedTracking() {
 // True when something typed hasn't been sent yet, or a pop-up is open.
 export function hasUnsavedWork() {
   if (typeof document === "undefined") return false;
-  if (document.querySelector("[data-dirty]")) return true;
+  if (document.querySelector("[data-dirty]:not([data-dirty=\"\"])")) return true;
   if (document.querySelector('[role="dialog"], [aria-modal="true"]')) return true;
   const a = document.activeElement;
-  return !!(a && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && a.type !== "search" && a.type !== "checkbox" && a.type !== "radio")) && a.value);
+  if (!a || a.closest?.("[data-no-dirty]")) return false;
+  const typing = a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && !["search", "checkbox", "radio", "month", "date"].includes(a.type));
+  return !!(typing && a.value && (a.closest("form") || a.tagName === "TEXTAREA"));
 }
