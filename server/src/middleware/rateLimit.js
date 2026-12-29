@@ -22,6 +22,9 @@ const apiLimiter = rateLimit({
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: Number(process.env.AUTH_RATE_LIMIT) || 20,
+  // Successful logins / invites / resets don't count, so busy offices sharing one
+  // internet connection are never locked out by normal use.
+  skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
   message: TOO_MANY,

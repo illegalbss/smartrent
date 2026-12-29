@@ -3,6 +3,7 @@ const prisma = require("../config/prisma");
 const { resolveCoverage } = require("../services/paymentDates");
 const { paystackRequest } = require("../services/paystackClient");
 const { PAYSTACK_FIELDS, landlordPaystack, landlordCanCollectOnline } = require("../services/paymentsSwitch");
+const { sendPaymentReceipt } = require("../services/notifyEmail");
 
 // Rent goes straight into the LANDLORD's own Paystack account: every call
 // below uses that landlord's keys, never a platform-wide key.
@@ -216,6 +217,8 @@ async function finalizePayment(reference, { forTenantId, forLandlordId } = {}) {
   });
 
   await prisma.paystackTransaction.update({ where: { id: txnRecord.id }, data: { consumedAt: new Date() } });
+  // Only the request that actually created the payment gets here, so one receipt per payment.
+  sendPaymentReceipt(payment);
 
   // A recurring-billing transaction attaches subscription details to the
   // charge itself, in addition to the separate subscription.create webhook

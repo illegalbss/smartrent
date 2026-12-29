@@ -5,6 +5,7 @@ const { signToken } = require("../utils/jwt");
 const { isSubscriptionBlocked, subscriptionBlockedMessage } = require("../services/subscriptionGuard");
 const { logLoginAttempt } = require("../services/activityLog");
 const { newLandlordBilling } = require("../services/billing");
+const { sendLandlordWelcome } = require("../services/notifyEmail");
 
 function sanitize(landlord) {
   // Never send password hashes or payment keys to a browser.
@@ -41,6 +42,7 @@ async function signup(req, res, next) {
       },
     });
 
+    sendLandlordWelcome({ landlord }); // in the background; never holds up sign-up
     const token = signToken({ id: landlord.id, role: "landlord" });
     res.status(201).json({ success: true, data: { token, landlord: sanitize(landlord) } });
   } catch (err) {

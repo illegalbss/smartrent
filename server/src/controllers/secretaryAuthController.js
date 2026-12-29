@@ -5,6 +5,7 @@ const prisma = require("../config/prisma");
 const { signToken } = require("../utils/jwt");
 const { isSubscriptionBlocked, subscriptionBlockedMessage } = require("../services/subscriptionGuard");
 const { logLoginAttempt } = require("../services/activityLog");
+const { sendSecretaryInvite } = require("../services/notifyEmail");
 
 function sanitize(secretary) {
   const { passwordHash, inviteToken, ...rest } = secretary;
@@ -29,7 +30,9 @@ async function inviteSecretary(req, res, next) {
       data: { landlordId: req.auth.id, name, email: email.toLowerCase(), phone, inviteToken },
     });
 
-    // In production this token is dispatched via email, not returned in the response.
+    // Emailed to the secretary (in the background), and still returned so the
+    // landlord can also copy / WhatsApp the link as before.
+    sendSecretaryInvite({ secretary, landlordId: req.auth.id, inviteToken });
     res.status(201).json({ success: true, data: { ...sanitize(secretary), inviteToken } });
   } catch (err) {
     next(err);

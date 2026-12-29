@@ -1,6 +1,7 @@
 const { validationResult } = require("express-validator");
 const prisma = require("../config/prisma");
 const { resolveCoverage } = require("../services/paymentDates");
+const { sendPaymentReceipt } = require("../services/notifyEmail");
 
 async function getStaffName(staffId, staffRole) {
   if (staffRole === "LANDLORD") {
@@ -117,6 +118,7 @@ async function createPayment(req, res, next) {
       newData: payment,
     });
 
+    sendPaymentReceipt(payment); // emailed in the background, if the tenant has an email
     res.status(201).json({ success: true, data: payment });
   } catch (err) {
     next(err);

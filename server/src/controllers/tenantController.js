@@ -5,6 +5,7 @@ const storage = require("../services/storage");
 const { tenantAccountStatus } = require("../services/accounts");
 const { summarizePayments } = require("../services/financeSummary");
 const { normalizePhone } = require("../utils/phone");
+const { sendTenantInvite } = require("../services/notifyEmail");
 
 function sanitize(tenant) {
   const { passwordHash, inviteToken, photoUrl, ...rest } = tenant;
@@ -168,7 +169,9 @@ async function registerTenant(req, res, next) {
       await prisma.room.update({ where: { id: room.id }, data: { status: "OCCUPIED" } });
     }
 
-    // Staff share the activation link themselves (copy / WhatsApp).
+    // Staff can still share the activation link themselves (copy / WhatsApp);
+    // tenants with an email also get it by email, in the background.
+    sendTenantInvite({ tenant, inviteToken });
     res.status(201).json({ success: true, data: { ...sanitize(tenant), inviteToken } });
   } catch (err) {
     next(err);
@@ -329,6 +332,8 @@ async function updateTenant(req, res, next) {
         ...accountFields(req.body, { isNew: false }),
       },
     });
+    // An email added later (and no login yet): send the invite to it.
+    if (newInviteToken) sendTenantInvite({ tenant: updated, inviteToken: newInviteToken });
     res.json({ success: true, data: { ...sanitize(updated), ...(newInviteToken && { inviteToken: newInviteToken }) } });
   } catch (err) {
     next(err);
