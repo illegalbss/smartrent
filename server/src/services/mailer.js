@@ -1,6 +1,9 @@
 const nodemailer = require("nodemailer");
+const brevo = require("../utils/mailer");
 
-// Two ways to send email, checked in this order:
+// Ways to send email, checked in this order:
+//  0. Brevo's HTTP API (src/utils/mailer.js) — BREVO_API_KEY + MAIL_FROM_EMAIL.
+//     Preferred on Vercel serverless, where SMTP is unreliable.
 //  1. Any SMTP service (we use Brevo: smtp-relay.brevo.com) — SMTP_HOST,
 //     SMTP_USER, SMTP_PASS, and MAIL_FROM (a sender verified in Brevo).
 //  2. A Gmail account with a Google App Password (not the normal Gmail
@@ -32,10 +35,11 @@ function getTransporter() {
 }
 
 function isMailerConfigured() {
-  return Boolean(getTransporter());
+  return brevo.isEmailConfigured() || Boolean(getTransporter());
 }
 
 async function sendMail({ to, subject, text, html }) {
+  if (brevo.isEmailConfigured()) return brevo.sendEmail({ to, subject, text, html });
   const t = getTransporter();
   if (!t) throw new Error("Email is not configured. Set the SMTP_* (Brevo) or GMAIL_* settings.");
   await t.sendMail({ from: `"RentaFlow" <${fromAddress()}>`, to, subject, text, html });

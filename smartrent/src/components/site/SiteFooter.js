@@ -19,10 +19,10 @@ export default function SiteFooter() {
       <div className="mx-auto flex max-w-[1200px] flex-wrap justify-between gap-x-12 gap-y-6 px-6 py-10 text-sm">
         <div>
           <div className="flex items-center gap-2.5">
-            {/* The mark doubles as the (deliberately unlabelled) Super Admin entrance. */}
+            {/* Home link. (The Super Admin login is only reached by typing /admin/login.) */}
             <Link
-              to="/admin/login"
-              aria-label="RentaFlow"
+              to="/"
+              aria-label="RentaFlow home"
               className={`-m-2 inline-flex h-11 w-11 items-center justify-center rounded-[10px] ${focusRing}`}
             >
               <LogoMark size={28} />

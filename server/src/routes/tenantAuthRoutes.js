@@ -1,7 +1,7 @@
 const { Router } = require("express");
 const { body } = require("express-validator");
 const { requireAuth } = require("../middleware/auth");
-const { authLimiter } = require("../middleware/rateLimit");
+const { authLimiter, loginLimiter } = require("../middleware/rateLimit");
 const {
   acceptInvite,
   login,
@@ -26,6 +26,7 @@ router.post(
 router.post(
   "/auth/tenant/login",
   authLimiter,
+  loginLimiter,
   [
     // Holds a phone number or an email — see tenantAuthController.login.
     body("email").trim().notEmpty().withMessage("Enter your phone number or email."),

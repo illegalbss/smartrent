@@ -1,7 +1,7 @@
 const { Router } = require("express");
 const { body } = require("express-validator");
 const { requireAuth } = require("../middleware/auth");
-const { authLimiter } = require("../middleware/rateLimit");
+const { authLimiter, loginLimiter, signupLimiter } = require("../middleware/rateLimit");
 const { signup, login, getProfile, updateProfile, changePassword, listLoginActivity, listStaffActivity } = require("../controllers/landlordAuthController");
 
 const router = Router();
@@ -9,6 +9,7 @@ const router = Router();
 router.post(
   "/auth/landlord/signup",
   authLimiter,
+  signupLimiter,
   [
     body("name").trim().notEmpty().withMessage("Name is required."),
     body("email").isEmail().withMessage("A valid email is required."),
@@ -20,6 +21,7 @@ router.post(
 router.post(
   "/auth/landlord/login",
   authLimiter,
+  loginLimiter,
   [
     body("email").isEmail().withMessage("A valid email is required."),
     body("password").notEmpty().withMessage("Password is required."),

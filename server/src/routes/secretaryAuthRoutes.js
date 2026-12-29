@@ -1,7 +1,7 @@
 const { Router } = require("express");
 const { body } = require("express-validator");
 const { requireAuth, blockWhenViewOnly } = require("../middleware/auth");
-const { authLimiter } = require("../middleware/rateLimit");
+const { authLimiter, loginLimiter } = require("../middleware/rateLimit");
 const {
   inviteSecretary,
   listSecretaries,
@@ -41,6 +41,7 @@ router.post(
 router.post(
   "/auth/secretary/login",
   authLimiter,
+  loginLimiter,
   [
     body("email").isEmail().withMessage("A valid email is required."),
     body("password").notEmpty().withMessage("Password is required."),
