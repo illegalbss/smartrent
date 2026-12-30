@@ -10,6 +10,16 @@ export function setToken(token) {
   else localStorage.removeItem(TOKEN_KEY);
 }
 
+// What the login token says about itself (role, iat/exp in seconds). Not a
+// security check — the server verifies every token.
+export function tokenClaims(token = getToken()) {
+  try {
+    return JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+  } catch {
+    return null;
+  }
+}
+
 function authHeaders() {
   const token = getToken();
   return token ? { Authorization: `Bearer ${token}` } : {};
@@ -48,9 +58,19 @@ async function request(path, { method = "GET", body } = {}) {
   if (!res.ok || !json || json.success === false) {
     // This login was ended (e.g. "Log out of all devices" on another phone,
     // or a password reset): drop it and go to the login page.
+    // After an hour unused the login runs out (reason IDLE): the login page
+    // then explains why (same notice key as AuthContext's idle logout).
     if (res.status === 401 && json?.code === "SESSION_ENDED" && getToken()) {
+      const loginPage = tokenClaims()?.role === "superadmin" ? "/admin/login" : "/login";
       setToken(null);
-      if (!window.location.pathname.startsWith("/login")) window.location.assign("/login?ended=1");
+      if (json.reason === "IDLE") {
+        try {
+          sessionStorage.setItem("rf_logout_notice", json.error);
+        } catch {}
+      }
+      if (!window.location.pathname.startsWith(loginPage)) {
+        window.location.assign(json.reason === "IDLE" ? loginPage : `${loginPage}?ended=1`);
+      }
     }
     const message = json?.error || `Request failed (${res.status})`;
     const error = new Error(message);

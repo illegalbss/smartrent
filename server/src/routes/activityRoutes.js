@@ -1,6 +1,6 @@
 const { Router } = require("express");
 const { requireStaff, requireAuth } = require("../middleware/auth");
-const { logoutEverywhere, getReadNotifications, saveReadNotifications } = require("../controllers/sessionController");
+const { logoutEverywhere, refreshSession, getReadNotifications, saveReadNotifications } = require("../controllers/sessionController");
 
 const router = Router();
 
@@ -9,6 +9,7 @@ const router = Router();
 router.post("/activity/print", requireStaff(), (req, res) => res.json({ success: true }));
 
 router.post("/auth/logout-all", requireAuth(), logoutEverywhere);
+router.post("/auth/session/refresh", requireAuth(), refreshSession);
 router.get("/notifications/read", requireAuth(), getReadNotifications);
 router.put("/notifications/read", requireAuth(), saveReadNotifications);
 

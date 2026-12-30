@@ -42,6 +42,14 @@ function authenticate(req, res, next) {
     }
     req.auth = payload;
   } catch (err) {
+    if (err.name === "TokenExpiredError") {
+      return res.status(401).json({
+        success: false,
+        error: "You were logged out because RentaFlow wasn't used for an hour. Please log in again.",
+        code: "SESSION_ENDED",
+        reason: "IDLE",
+      });
+    }
     return res.status(401).json({ success: false, error: "Invalid or expired token.", code: "SESSION_ENDED" });
   }
   sessionCutoff(req.auth.role, req.auth.id)

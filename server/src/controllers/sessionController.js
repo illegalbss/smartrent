@@ -22,6 +22,14 @@ async function logoutEverywhere(req, res, next) {
   }
 }
 
+// Still using the app: swap this login for a fresh one-hour token. Only the
+// app's activity tracker calls this (on taps/typing), never background
+// checks, so an idle app still runs out after an hour.
+function refreshSession(req, res) {
+  const { iat, exp, ...claims } = req.auth;
+  res.json({ success: true, data: { token: signToken(claims) } });
+}
+
 const MAX_READ_IDS = 800;
 
 async function getReadNotifications(req, res, next) {
@@ -56,4 +64,4 @@ async function saveReadNotifications(req, res, next) {
   }
 }
 
-module.exports = { logoutEverywhere, getReadNotifications, saveReadNotifications };
+module.exports = { logoutEverywhere, refreshSession, getReadNotifications, saveReadNotifications };

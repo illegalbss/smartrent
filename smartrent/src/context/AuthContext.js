@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from "react";
-import { api, getToken, setToken } from "../api/client";
+import { api, getToken, setToken, tokenClaims } from "../api/client";
 
 function decodeRole(token) {
   try {
@@ -54,8 +54,13 @@ function writeLastActive(t = Date.now()) {
 }
 const idleTooLong = () => {
   const last = readLastActive();
-  return last > 0 && Date.now() - last > IDLE_LIMIT_MS;
+  if (last > 0 && Date.now() - last > IDLE_LIMIT_MS) return true;
+  // The server's one-hour login has run out (e.g. the app was closed).
+  const exp = tokenClaims()?.exp;
+  return Boolean(exp) && Date.now() >= exp * 1000;
 };
+// While in use, swap the login for a fresh one-hour token every 10 minutes.
+const REFRESH_AFTER_MS = 10 * 60 * 1000;
 
 // The login pages show this once, after an automatic logout.
 export function takeLogoutNotice() {
@@ -115,10 +120,27 @@ export function AuthProvider({ children }) {
     if (!user) return undefined;
     writeLastActive();
     let lastWrite = Date.now();
+    let refreshing = false;
     const onActivity = () => {
-      if (Date.now() - lastWrite > 30000) {
-        lastWrite = Date.now();
+      // Back after an hour away: this first tap logs out, it doesn't count as use.
+      if (idleTooLong()) return check();
+      const now = Date.now();
+      if (now - lastWrite > 30000) {
+        lastWrite = now;
         writeLastActive(lastWrite);
+      }
+      const iat = tokenClaims()?.iat;
+      if (iat && now - iat * 1000 > REFRESH_AFTER_MS && !refreshing) {
+        refreshing = true;
+        api
+          .post("/auth/session/refresh", {})
+          .then((r) => {
+            if (getToken() && r.data?.token) setToken(r.data.token);
+          })
+          .catch(() => {})
+          .finally(() => {
+            refreshing = false;
+          });
       }
     };
     const check = () => {
