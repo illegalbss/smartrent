@@ -86,6 +86,19 @@ code {
   0%, 60%, 100% { transform: translateX(0); }
   30% { transform: translateX(5px); }
 }
+/* Public pages: a soft gold ring that pulses over a spot on a screenshot. */
+@keyframes spot-pulse {
+  0% { opacity: 0; box-shadow: 0 0 0 0 rgba(212, 160, 23, 0.55); }
+  15% { opacity: 1; }
+  70% { opacity: 1; box-shadow: 0 0 0 12px rgba(212, 160, 23, 0); }
+  100% { opacity: 0; box-shadow: 0 0 0 12px rgba(212, 160, 23, 0); }
+}
+.phone-spot {
+  position: absolute;
+  display: none;
+  pointer-events: none;
+  border: 2.5px solid #d4a017;
+}
 @keyframes glow-pulse {
   0%, 100% { box-shadow: 0 0 0 0 rgba(212, 160, 23, 0.45); }
   50% { box-shadow: 0 0 0 6px rgba(212, 160, 23, 0); }
@@ -180,6 +193,25 @@ code {
   .reveal.is-visible {
     opacity: 1;
     transform: none;
+  }
+  /* Phone screenshots slide in from their side and settle. */
+  .reveal.reveal-left {
+    transform: translateX(-36px) rotate(-3deg);
+  }
+  .reveal.reveal-right {
+    transform: translateX(36px) rotate(3deg);
+  }
+  .reveal.reveal-left,
+  .reveal.reveal-right {
+    transition-duration: 900ms;
+  }
+  .reveal.is-visible.reveal-left,
+  .reveal.is-visible.reveal-right {
+    transform: none;
+  }
+  .reveal.is-visible .phone-spot {
+    display: block;
+    animation: spot-pulse 2.4s ease-out var(--d, 900ms) infinite both;
   }
 }
 
